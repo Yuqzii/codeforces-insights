@@ -76,8 +76,6 @@ func main() {
 		log.Printf("Starting fetching for %d contests\n", len(contests))
 		failCnt := 0
 
-		f := fetcher.New(cfClient, db, cfClient, db, db)
-
 		i := 0
 		curFail := 0
 		for i < len(contests) {
