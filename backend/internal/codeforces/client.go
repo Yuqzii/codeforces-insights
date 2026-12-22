@@ -2,6 +2,7 @@ package codeforces
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -161,6 +162,12 @@ func (c *client) sendRequest(endpoint string) error {
 	if err != nil {
 		c.sendErrToReceivers(err, endpoint)
 		return fmt.Errorf("reading '%s' response body: %w", endpoint, err)
+	}
+
+	if !json.Valid(body) {
+		err = fmt.Errorf("%w: response is not JSON (%s)", ErrCFServerProblem, resp.Status)
+		c.sendErrToReceivers(err, endpoint)
+		return err
 	}
 
 	result := requestResult{

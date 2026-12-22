@@ -30,7 +30,7 @@ func (c *client) GetProblems(ctx context.Context) ([]Problem, error) {
 	}
 
 	if r.err != nil {
-		return nil, fmt.Errorf("getting problems from Codeforces: %w", err)
+		return nil, fmt.Errorf("getting problems from Codeforces: %w", r.err)
 	}
 
 	// Special apiResponse struct as the Codeforces API returns an unusual json format for this endpoint.
