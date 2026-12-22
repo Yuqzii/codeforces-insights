@@ -128,13 +128,18 @@ func MapRatingToContestants(ratings []RatingChange, contestants []Contestant) {
 
 	// Set ratings of contestants
 	for i := range contestants {
+		var rating *RatingChange
 		for _, handle := range contestants[i].MemberHandles {
 			r, ok := ratingMap[handle]
 			// Use rating of party member with maximum previous rating
-			if ok && r.OldRating > contestants[i].OldRating {
-				contestants[i].OldRating = r.OldRating
-				contestants[i].NewRating = r.NewRating
+			if ok && (rating == nil || r.OldRating > rating.OldRating) {
+				rating = r
 			}
+		}
+
+		if rating != nil {
+			contestants[i].OldRating = rating.OldRating
+			contestants[i].NewRating = rating.NewRating
 		}
 	}
 }
