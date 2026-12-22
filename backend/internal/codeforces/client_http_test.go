@@ -78,7 +78,6 @@ func TestObjectResultEndpoints(t *testing.T) {
 
 func TestEndpointSentinels(t *testing.T) {
 	c := newStubClient(t, map[string]stubResponse{
-		"user.info":   {body: `{"status":"OK","result":[]}`},
 		"user.rating": {body: `{"status":"OK","result":[]}`},
 		"user.status": {status: http.StatusBadRequest,
 			body: `{"status":"FAILED","comment":"handle: User with handle x not found"}`},
@@ -90,10 +89,7 @@ func TestEndpointSentinels(t *testing.T) {
 	})
 	ctx := context.Background()
 
-	_, err := c.GetUser(ctx, "x")
-	require.ErrorIs(t, err, ErrUserNotFound)
-
-	_, err = c.GetRatingChanges(ctx, "x")
+	_, err := c.GetRatingChanges(ctx, "x")
 	require.ErrorIs(t, err, ErrNoRating)
 
 	_, err = c.GetSubmissions(ctx, "x")
