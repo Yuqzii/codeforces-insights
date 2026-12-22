@@ -17,6 +17,8 @@
 	--cursor-x: -100px;
 	--cursor-y: -100px;
 	--content-width: 85%;
+	--nav-font-size: clamp(1.05rem, 1.5vh, 1vw);
+	--nav-height: calc(var(--nav-font-size) * 4);
 }
 
 * {
@@ -26,7 +28,7 @@
 html {
 	font-size: 16px;
 	scroll-behavior: smooth;
-	scroll-padding-top: 2em;
+	scroll-padding-top: calc(var(--nav-height) - 2.2rem);
 }
 
 ::placeholder {

@@ -7,10 +7,10 @@
 	z-index: 5;
 
 	width: 100vw;
-	height: 4em;
+	height: var(--nav-height);
 	padding-bottom: 0.5em;
 	box-sizing: border-box;
-	font-size: 1.05rem;
+	font-size: var(--nav-font-size);
 
 	background-color: color-mix(in srgb, var(--bg1), transparent var(--transparency));
 
@@ -38,7 +38,7 @@
 #nav-bar.scrolled:hover {
 	--transparency: 25%;
 
-	height: 4em;
+	height: var(--nav-height);
 	outline-color: var(--bg3);
 }
 
@@ -84,7 +84,7 @@
 }
 
 #handle-input-nav.hidden {
-	transform: translate(50%, -100px);
+	transform: translate(50%, -6em);
 }
 
 .theme-select {
