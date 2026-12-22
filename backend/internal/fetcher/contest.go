@@ -62,7 +62,7 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 		return fmt.Errorf("contest %d: %w", contest.ID, ErrNoRatingInfo)
 	}
 
-	codeforces.MapRatingToContestants(ratings, contestants)
+	contestants = codeforces.MergeRatingsWithStandings(ratings, contestants)
 
 	return f.insertContestDB(ctx, contest, contestants)
 }

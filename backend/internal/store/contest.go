@@ -37,7 +37,7 @@ func (s *Store) GetContestResults(ctx context.Context, id int) (
 		return nil, nil, fmt.Errorf("getting contest ratings from api: %w", err)
 	}
 
-	codeforces.MapRatingToContestants(ratings, contestants)
+	contestants = codeforces.MergeRatingsWithStandings(ratings, contestants)
 
 	return contestants, contest, nil
 }
