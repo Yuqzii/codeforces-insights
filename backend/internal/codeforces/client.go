@@ -79,8 +79,43 @@ type requestResult struct {
 
 type apiResponse[T any] struct {
 	Status  string `json:"status"`
-	Result  []T    `json:"result"`
+	Result  T      `json:"result"`
 	Comment string `json:"comment,omitempty"`
+}
+
+// Returns the generic error for a response Codeforces did not answer with status OK.
+func (r *apiResponse[T]) failure() error {
+	if r.Status == "OK" {
+		return nil
+	}
+	return fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, r.Comment)
+}
+
+// Requests endpoint, waits for the result and decodes it into an envelope with result type T.
+// what names the requested data in the error message. The status is left for the caller to check.
+func fetch[T any](ctx context.Context, c *client, endpoint, what string) (*apiResponse[T], error) {
+	resChan, err := c.makeRequest(ctx, endpoint)
+	if err != nil {
+		return nil, fmt.Errorf("making request: %w", err)
+	}
+
+	var r requestResult
+	select {
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	case r = <-resChan:
+	}
+
+	if r.err != nil {
+		return nil, fmt.Errorf("getting %s from Codeforces: %w", what, r.err)
+	}
+
+	var apiResp apiResponse[T]
+	if err := json.Unmarshal(r.body, &apiResp); err != nil {
+		return nil, err
+	}
+
+	return &apiResp, nil
 }
 
 // Adds the request to the queue. If the request already exists adds the caller as a receiver.
@@ -170,24 +205,7 @@ func (c *client) sendRequest(endpoint string) error {
 		return err
 	}
 
-	result := requestResult{
-		body: body,
-		err:  nil,
-	}
-
-	c.mu.Lock()
-	defer c.mu.Unlock()
-
-	for _, recvr := range c.receivers[endpoint] {
-		select {
-		case <-recvr.ctx.Done(): // Don't send to cancelled receiver
-		default:
-			recvr.chn <- result
-		}
-		close(recvr.chn)
-	}
-
-	delete(c.receivers, endpoint)
+	c.sendToReceivers(requestResult{body: body}, endpoint)
 
 	return nil
 }
@@ -216,12 +234,8 @@ func (c *client) receiversCancelled(endpoint string) bool {
 	return true
 }
 
-// Sends err to all receivers of endpoint and closes the channels.
-func (c *client) sendErrToReceivers(err error, endpoint string) {
-	result := requestResult{
-		body: nil,
-		err:  err,
-	}
+// Sends result to all receivers of endpoint that are not cancelled and closes the channels.
+func (c *client) sendToReceivers(result requestResult, endpoint string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	for _, recvr := range c.receivers[endpoint] {
@@ -234,4 +248,9 @@ func (c *client) sendErrToReceivers(err error, endpoint string) {
 	}
 
 	delete(c.receivers, endpoint)
+}
+
+// Sends err to all receivers of endpoint and closes the channels.
+func (c *client) sendErrToReceivers(err error, endpoint string) {
+	c.sendToReceivers(requestResult{err: err}, endpoint)
 }

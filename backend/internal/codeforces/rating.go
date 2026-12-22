@@ -2,7 +2,6 @@ package codeforces
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -28,29 +27,13 @@ func (c *client) GetRatingChanges(ctx context.Context, handle string) ([]RatingC
 	params := url.Values{}
 	params.Set("handle", handle)
 
-	resChan, err := c.makeRequest(ctx, endpoint+params.Encode())
+	apiResp, err := fetch[[]RatingChange](ctx, c, endpoint+params.Encode(), "rating")
 	if err != nil {
-		return nil, fmt.Errorf("making request: %w", err)
-	}
-
-	var r requestResult
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r = <-resChan:
-	}
-
-	if r.err != nil {
-		return nil, fmt.Errorf("getting rating from Codeforces: %w", r.err)
-	}
-
-	var apiResp apiResponse[RatingChange]
-	if err := json.Unmarshal(r.body, &apiResp); err != nil {
 		return nil, err
 	}
 
-	if apiResp.Status != "OK" {
-		return nil, fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, apiResp.Comment)
+	if err := apiResp.failure(); err != nil {
+		return nil, err
 	}
 
 	if len(apiResp.Result) == 0 {
@@ -65,24 +48,8 @@ func (c *client) GetContestRatingChanges(ctx context.Context, id int) ([]RatingC
 	params := url.Values{}
 	params.Set("contestId", strconv.Itoa(id))
 
-	resChan, err := c.makeRequest(ctx, endpoint+params.Encode())
+	apiResp, err := fetch[[]RatingChange](ctx, c, endpoint+params.Encode(), "contest rating changes")
 	if err != nil {
-		return nil, fmt.Errorf("making request: %w", err)
-	}
-
-	var r requestResult
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r = <-resChan:
-	}
-
-	if r.err != nil {
-		return nil, fmt.Errorf("getting contest rating changes from Codeforces: %w", r.err)
-	}
-
-	var apiResp apiResponse[RatingChange]
-	if err := json.Unmarshal(r.body, &apiResp); err != nil {
 		return nil, err
 	}
 
@@ -90,7 +57,7 @@ func (c *client) GetContestRatingChanges(ctx context.Context, id int) ([]RatingC
 		if strings.Contains(apiResp.Comment, "Rating changes are unavailable for this contest") {
 			return nil, fmt.Errorf("%w: %w", ErrCodeforcesReturnedFail, ErrRatingChangesUnavailable)
 		}
-		return nil, fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, apiResp.Comment)
+		return nil, apiResp.failure()
 	}
 
 	return apiResp.Result, nil
