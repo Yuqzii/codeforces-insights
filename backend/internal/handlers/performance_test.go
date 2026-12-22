@@ -52,7 +52,7 @@ func TestHandlePerformanceLeavesResultChannelOpenForInFlightJobs(t *testing.T) {
 		lateStarted:   make(chan struct{}),
 		releaseLate:   make(chan struct{}),
 	}
-	h := New(nil, provider, nil, nil, 3, 2)
+	h := New(provider, nil, nil, 3, 2)
 
 	body := `{
 		"handle":"tourist",

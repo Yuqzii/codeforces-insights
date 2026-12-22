@@ -56,7 +56,7 @@ func main() {
 
 	log.Println("Setting up API handler")
 
-	h := handlers.New(cfClient, store, percentile, rec, perfJobsBuffer, perfWorkerCnt)
+	h := handlers.New(store, percentile, rec, perfJobsBuffer, perfWorkerCnt)
 
 	log.Println("Setting up server")
 	mux := http.NewServeMux()
