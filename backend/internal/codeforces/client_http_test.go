@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
-	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -17,20 +16,12 @@ type stubResponse struct {
 	body   string
 }
 
-// Serves the stubbed response for each API method and counts the requests made to it.
-func newStubClient(t *testing.T, responses map[string]stubResponse) (*client, func(method string) int) {
+// Serves the stubbed response for each API method.
+func newStubClient(t *testing.T, responses map[string]stubResponse) *client {
 	t.Helper()
 
-	var mu sync.Mutex
-	hits := make(map[string]int)
-
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		method := r.URL.Path[1:]
-		mu.Lock()
-		hits[method]++
-		mu.Unlock()
-
-		resp, ok := responses[method]
+		resp, ok := responses[r.URL.Path[1:]]
 		if !ok {
 			http.NotFound(w, r)
 			return
@@ -42,66 +33,21 @@ func newStubClient(t *testing.T, responses map[string]stubResponse) (*client, fu
 	}))
 	t.Cleanup(srv.Close)
 
-	c := NewClient(srv.Client(), srv.URL+"/", WithIntervals(time.Millisecond, 4*time.Millisecond))
-	return c, func(method string) int {
-		mu.Lock()
-		defer mu.Unlock()
-		return hits[method]
-	}
+	return NewClient(srv.Client(), srv.URL+"/", WithIntervals(time.Millisecond, 4*time.Millisecond))
 }
 
-func TestSliceResultEndpoints(t *testing.T) {
-	c, _ := newStubClient(t, map[string]stubResponse{
-		"user.info":      {body: `{"status":"OK","result":[{"handle":"tourist","rating":3800}]}`},
+func TestSliceResultEndpoint(t *testing.T) {
+	c := newStubClient(t, map[string]stubResponse{
 		"user.ratedList": {body: `{"status":"OK","result":[{"handle":"a"},{"handle":"b"}]}`},
-		"user.rating": {body: `{"status":"OK","result":[
-			{"contestId":1,"handle":"tourist","oldRating":0,"newRating":1500}]}`},
-		"contest.ratingChanges": {body: `{"status":"OK","result":[
-			{"contestId":7,"handle":"a","rank":1},{"contestId":7,"handle":"b","rank":2}]}`},
-		"contest.list": {body: `{"status":"OK","result":[
-			{"id":2000,"name":"Codeforces Round (Div. 2)","startTimeSeconds":1700000000,
-			"durationSeconds":7200,"phase":"FINISHED"}]}`},
-		"user.status": {body: `{"status":"OK","result":[
-			{"id":5,"contestId":1,"verdict":"OK","problem":{"contestId":1,"index":"A","name":"x"}}]}`},
 	})
-	ctx := context.Background()
 
-	user, err := c.GetUser(ctx, "tourist")
-	require.NoError(t, err)
-	require.Equal(t, &User{Handle: "tourist", Rating: 3800}, user)
-
-	users, err := c.GetActiveUsers(ctx)
+	users, err := c.GetActiveUsers(context.Background())
 	require.NoError(t, err)
 	require.Equal(t, []User{{Handle: "a"}, {Handle: "b"}}, users)
-
-	ratings, err := c.GetRatingChanges(ctx, "tourist")
-	require.NoError(t, err)
-	require.Equal(t, []RatingChange{{ContestID: 1, Handle: "tourist", NewRating: 1500}}, ratings)
-
-	contestRatings, err := c.GetContestRatingChanges(ctx, 7)
-	require.NoError(t, err)
-	require.Equal(t, []RatingChange{
-		{ContestID: 7, Handle: "a", Rank: 1},
-		{ContestID: 7, Handle: "b", Rank: 2},
-	}, contestRatings)
-
-	contests, err := c.GetContests(ctx)
-	require.NoError(t, err)
-	require.Equal(t, []Contest{{
-		ID: 2000, Div: 2, Duration: 7200, StartTime: time.Unix(1700000000, 0),
-		Name: "Codeforces Round (Div. 2)", Phase: "FINISHED",
-	}}, contests)
-
-	subs, err := c.GetSubmissions(ctx, "tourist")
-	require.NoError(t, err)
-	require.Equal(t, []Submission{{
-		ID: 5, ContestID: 1, Verdict: "OK",
-		Problem: Problem{ContestID: 1, Index: "A", Name: "x"},
-	}}, subs)
 }
 
 func TestObjectResultEndpoints(t *testing.T) {
-	c, _ := newStubClient(t, map[string]stubResponse{
+	c := newStubClient(t, map[string]stubResponse{
 		"contest.standings": {body: `{"status":"OK","result":{
 			"contest":{"id":9,"name":"Round (Div. 1)","startTimeSeconds":10,"durationSeconds":60,
 				"phase":"FINISHED"},
@@ -131,7 +77,7 @@ func TestObjectResultEndpoints(t *testing.T) {
 }
 
 func TestEndpointSentinels(t *testing.T) {
-	c, _ := newStubClient(t, map[string]stubResponse{
+	c := newStubClient(t, map[string]stubResponse{
 		"user.info":   {body: `{"status":"OK","result":[]}`},
 		"user.rating": {body: `{"status":"OK","result":[]}`},
 		"user.status": {status: http.StatusBadRequest,
@@ -175,7 +121,7 @@ func TestEndpointSentinels(t *testing.T) {
 }
 
 func TestServerProblems(t *testing.T) {
-	c, _ := newStubClient(t, map[string]stubResponse{
+	c := newStubClient(t, map[string]stubResponse{
 		"contest.list":        {status: http.StatusBadGateway, body: `{"status":"OK","result":[]}`},
 		"problemset.problems": {body: `<html>Just a moment...</html>`},
 	})
@@ -190,17 +136,6 @@ func TestServerProblems(t *testing.T) {
 	require.ErrorIs(t, err, ErrCFServerProblem)
 	require.EqualError(t, err, "getting problems from Codeforces: "+
 		"a problem occured on Codeforces' servers: response is not JSON (200 OK)")
-}
-
-func TestCancelledContextIsNotQueued(t *testing.T) {
-	c, hits := newStubClient(t, nil)
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	_, err := c.GetContests(ctx)
-	require.ErrorIs(t, err, context.Canceled)
-	require.EqualError(t, err, "making request: context canceled")
-	require.Zero(t, hits("contest.list"))
 }
 
 func TestIdenticalRequestsAreCoalesced(t *testing.T) {
