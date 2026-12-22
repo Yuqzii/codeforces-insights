@@ -44,12 +44,10 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 	}
 
 	hasRatingInfo := false
-	ratingMap := make(map[string]*codeforces.RatingChange)
 	for i := range ratings {
 		if ratings[i].OldRating != 0 {
 			hasRatingInfo = true
 		}
-		ratingMap[ratings[i].Handle] = &ratings[i]
 	}
 
 	if !hasRatingInfo {
@@ -64,17 +62,7 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 		return fmt.Errorf("contest %d: %w", contest.ID, ErrNoRatingInfo)
 	}
 
-	// Set ratings of contestants
-	for i, c := range contestants {
-		for _, handle := range c.MemberHandles {
-			r, ok := ratingMap[handle]
-			// Use rating of party member with maximum previous rating
-			if ok && r.OldRating > contestants[i].OldRating {
-				contestants[i].OldRating = r.OldRating
-				contestants[i].NewRating = r.NewRating
-			}
-		}
-	}
+	contestants = codeforces.MergeRatingsWithStandings(ratings, contestants)
 
 	return f.insertContestDB(ctx, contest, contestants)
 }

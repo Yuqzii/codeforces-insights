@@ -119,6 +119,53 @@ func (c *client) GetContests(ctx context.Context) ([]Contest, error) {
 	return apiResp.Result, nil
 }
 
+// Combines the standings with rating changes to get all rated contestants with correct ratings.
+// The standings can both be missing rated contestants and include unrated ones, making the ranks
+// incorrect as well. The rating changes therefore decide who is included and what rank they have.
+// NOTE: Contestants missing from the standings only get the data available in the rating changes.
+func MergeRatingsWithStandings(ratings []RatingChange, standings []Contestant) []Contestant {
+	ratingMap := make(map[string]*RatingChange)
+	for i := range ratings {
+		ratingMap[ratings[i].Handle] = &ratings[i]
+	}
+
+	contestants := make([]Contestant, 0, len(ratings))
+	for _, c := range standings {
+		var rating *RatingChange
+		for _, handle := range c.MemberHandles {
+			r, ok := ratingMap[handle]
+			// Use rating of party member with maximum previous rating
+			if ok && (rating == nil || r.OldRating > rating.OldRating) {
+				rating = r
+			}
+			delete(ratingMap, handle)
+		}
+
+		if rating == nil {
+			continue
+		}
+
+		c.Rank = rating.Rank
+		c.OldRating = rating.OldRating
+		c.NewRating = rating.NewRating
+		contestants = append(contestants, c)
+	}
+
+	// Add rated contestants missing from the standings
+	for _, r := range ratings {
+		if _, ok := ratingMap[r.Handle]; ok {
+			contestants = append(contestants, Contestant{
+				Rank:          r.Rank,
+				OldRating:     r.OldRating,
+				NewRating:     r.NewRating,
+				MemberHandles: []string{r.Handle},
+			})
+		}
+	}
+
+	return contestants
+}
+
 func (c *Contestant) UnmarshalJSON(data []byte) error {
 	type rawContestant struct {
 		Rank    int     `json:"rank"`

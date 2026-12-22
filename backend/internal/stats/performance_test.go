@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
-	"github.com/yuqzii/codeforces-insights/internal/store"
 )
 
 //go:embed testdata/contest_standings.json
@@ -35,12 +34,13 @@ func BenchmarkPerformanceCalculation(b *testing.B) {
 	err = json.Unmarshal(testdataRatings, &testRatings)
 	require.Nil(b, err)
 
-	store.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
+	contestants := codeforces.MergeRatingsWithStandings(testRatings.Ratings,
+		testStandings.Result.Contestants)
 
 	b.ResetTimer()
 
 	for b.Loop() {
-		seed := CalculateSeed(testStandings.Result.Contestants, &testStandings.Result.Contest)
+		seed := CalculateSeed(contestants, &testStandings.Result.Contest)
 		seed.CalculatePerformance(4000, 1200)
 	}
 }
@@ -60,15 +60,16 @@ func TestPerfmanceCalculation(t *testing.T) {
 	err = json.Unmarshal(testdataRatings, &testRatings)
 	require.Nil(t, err)
 
-	store.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
-	seed := CalculateSeed(testStandings.Result.Contestants, &testStandings.Result.Contest)
+	contestants := codeforces.MergeRatingsWithStandings(testRatings.Ratings,
+		testStandings.Result.Contestants)
+	seed := CalculateSeed(contestants, &testStandings.Result.Contest)
 
 	if os.Getenv("UPDATE_SNAPSHOT") == "true" {
 		t.Log("Updating performance snapshot")
 
-		entries := make([]snapshotEntry, len(testStandings.Result.Contestants))
+		entries := make([]snapshotEntry, len(contestants))
 
-		for i, c := range testStandings.Result.Contestants {
+		for i, c := range contestants {
 			entries[i].Rank = c.Rank
 			entries[i].Rating = c.OldRating
 

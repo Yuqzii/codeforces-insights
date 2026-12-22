@@ -66,3 +66,71 @@ func TestUnmarshalContest(t *testing.T) {
 		})
 	}
 }
+
+func TestMergeRatingsWithStandings(t *testing.T) {
+	tests := []struct {
+		name      string
+		ratings   []RatingChange
+		standings []Contestant
+		want      []Contestant
+	}{
+		{
+			name: "missing from standings",
+			ratings: []RatingChange{
+				{Handle: "a", Rank: 1, OldRating: 1500, NewRating: 1550},
+				{Handle: "b", Rank: 2, OldRating: 1400, NewRating: 1410},
+				{Handle: "c", Rank: 3, OldRating: 0, NewRating: 350},
+			},
+			standings: []Contestant{
+				{Rank: 1, Points: 5, MemberHandles: []string{"b"}},
+			},
+			want: []Contestant{
+				{Rank: 2, OldRating: 1400, NewRating: 1410, Points: 5, MemberHandles: []string{"b"}},
+				{Rank: 1, OldRating: 1500, NewRating: 1550, MemberHandles: []string{"a"}},
+				{Rank: 3, OldRating: 0, NewRating: 350, MemberHandles: []string{"c"}},
+			},
+		}, {
+			name: "unrated in standings",
+			ratings: []RatingChange{
+				{Handle: "b", Rank: 1, OldRating: 1400, NewRating: 1450},
+			},
+			standings: []Contestant{
+				{Rank: 1, Points: 6, MemberHandles: []string{"a"}},
+				{Rank: 2, Points: 5, MemberHandles: []string{"b"}},
+			},
+			want: []Contestant{
+				{Rank: 1, OldRating: 1400, NewRating: 1450, Points: 5, MemberHandles: []string{"b"}},
+			},
+		}, {
+			name: "team uses highest rated member",
+			ratings: []RatingChange{
+				{Handle: "a", Rank: 1, OldRating: 1500, NewRating: 1550},
+				{Handle: "b", Rank: 1, OldRating: 1900, NewRating: 1920},
+			},
+			standings: []Contestant{
+				{Rank: 1, Points: 5, MemberHandles: []string{"a", "b"}},
+			},
+			want: []Contestant{
+				{Rank: 1, OldRating: 1900, NewRating: 1920, Points: 5, MemberHandles: []string{"a", "b"}},
+			},
+		}, {
+			name: "negative rating",
+			ratings: []RatingChange{
+				{Handle: "a", Rank: 1, OldRating: -30, NewRating: 20},
+			},
+			standings: []Contestant{
+				{Rank: 1, Points: 1, MemberHandles: []string{"a"}},
+			},
+			want: []Contestant{
+				{Rank: 1, OldRating: -30, NewRating: 20, Points: 1, MemberHandles: []string{"a"}},
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got := MergeRatingsWithStandings(test.ratings, test.standings)
+			assert.Equal(t, test.want, got)
+		})
+	}
+}
