@@ -119,6 +119,26 @@ func (c *client) GetContests(ctx context.Context) ([]Contest, error) {
 	return apiResp.Result, nil
 }
 
+// Adds the correct rating to each contestant. (Changes the provided contestants).
+func MapRatingToContestants(ratings []RatingChange, contestants []Contestant) {
+	ratingMap := make(map[string]*RatingChange)
+	for i := range ratings {
+		ratingMap[ratings[i].Handle] = &ratings[i]
+	}
+
+	// Set ratings of contestants
+	for i := range contestants {
+		for _, handle := range contestants[i].MemberHandles {
+			r, ok := ratingMap[handle]
+			// Use rating of party member with maximum previous rating
+			if ok && r.OldRating > contestants[i].OldRating {
+				contestants[i].OldRating = r.OldRating
+				contestants[i].NewRating = r.NewRating
+			}
+		}
+	}
+}
+
 func (c *Contestant) UnmarshalJSON(data []byte) error {
 	type rawContestant struct {
 		Rank    int     `json:"rank"`

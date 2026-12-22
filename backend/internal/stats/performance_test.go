@@ -9,7 +9,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
-	"github.com/yuqzii/codeforces-insights/internal/store"
 )
 
 //go:embed testdata/contest_standings.json
@@ -35,7 +34,7 @@ func BenchmarkPerformanceCalculation(b *testing.B) {
 	err = json.Unmarshal(testdataRatings, &testRatings)
 	require.Nil(b, err)
 
-	store.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
+	codeforces.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
 
 	b.ResetTimer()
 
@@ -60,7 +59,7 @@ func TestPerfmanceCalculation(t *testing.T) {
 	err = json.Unmarshal(testdataRatings, &testRatings)
 	require.Nil(t, err)
 
-	store.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
+	codeforces.MapRatingToContestants(testRatings.Ratings, testStandings.Result.Contestants)
 	seed := CalculateSeed(testStandings.Result.Contestants, &testStandings.Result.Contest)
 
 	if os.Getenv("UPDATE_SNAPSHOT") == "true" {
