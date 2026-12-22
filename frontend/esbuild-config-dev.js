@@ -18,7 +18,11 @@ function tryCopy(filepath, attempts = 0) {
 console.log("Copying", publicDir);
 copyAssets();
 
-const watcher = chokidar.watch(publicDir, { ignoreInitial: true });
+const watcher = chokidar.watch(publicDir, {
+	ignoreInitial: true,
+	// Mounts without file-change notifications need polling, as gaze did
+	usePolling: true,
+});
 for (const event of ["add", "change"]) {
 	watcher.on(event, (filepath) => {
 		console.log(`${filepath} was ${event === "add" ? "added" : "changed"}`);
