@@ -14,7 +14,6 @@ import (
 
 var (
 	ErrCodeforcesReturnedFail = errors.New("Codeforces returned status FAILED") // nolint:staticcheck
-	ErrAllReceiversCancelled  = errors.New("all receivers to request cancelled")
 	ErrCFServerProblem        = errors.New("a problem occured on Codeforces' servers")
 )
 
