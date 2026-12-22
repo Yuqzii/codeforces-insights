@@ -2,8 +2,6 @@ package codeforces
 
 import (
 	"context"
-	"encoding/json"
-	"fmt"
 	"net/url"
 )
 
@@ -28,29 +26,13 @@ func (c *client) GetSubmissions(ctx context.Context, handle string) ([]Submissio
 	params.Set("from", "1")           // Get submissions starting from most recent
 	params.Set("count", "1000000000") // Max allowed from Codeforces
 
-	resChan, err := c.makeRequest(ctx, endpoint+params.Encode())
+	apiResp, err := fetch[[]Submission](ctx, c, endpoint+params.Encode(), "submissions")
 	if err != nil {
-		return nil, fmt.Errorf("making request: %w", err)
-	}
-
-	var r requestResult
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r = <-resChan:
-	}
-
-	if r.err != nil {
-		return nil, fmt.Errorf("getting submissions from Codeforces: %w", r.err)
-	}
-
-	var apiResp apiResponse[Submission]
-	if err := json.Unmarshal(r.body, &apiResp); err != nil {
 		return nil, err
 	}
 
-	if apiResp.Status != "OK" {
-		return nil, fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, apiResp.Comment)
+	if err := apiResp.failure(); err != nil {
+		return nil, err
 	}
 
 	return apiResp.Result, nil

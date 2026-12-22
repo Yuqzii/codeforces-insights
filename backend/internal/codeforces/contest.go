@@ -45,33 +45,13 @@ func (c *client) GetContestStandings(ctx context.Context, id int) ([]Contestant,
 	params := url.Values{}
 	params.Set("contestId", strconv.Itoa(id))
 
-	resChan, err := c.makeRequest(ctx, endpoint+params.Encode())
+	// Codeforces returns an object instead of a list for this endpoint.
+	type result struct {
+		Contestants []Contestant `json:"rows"`
+		Contest     Contest      `json:"contest"`
+	}
+	apiResp, err := fetch[result](ctx, c, endpoint+params.Encode(), "contest standings")
 	if err != nil {
-		return nil, nil, fmt.Errorf("making request: %w", err)
-	}
-
-	var r requestResult
-	select {
-	case <-ctx.Done():
-		return nil, nil, ctx.Err()
-	case r = <-resChan:
-	}
-
-	if r.err != nil {
-		return nil, nil, fmt.Errorf("getting contest standings from Codeforces: %w", r.err)
-	}
-
-	// Special apiResponse struct as the Codeforces API returns an unusual json format for this endpoint.
-	type apiResponse struct {
-		Status string `json:"status"`
-		Result struct {
-			Contestants []Contestant `json:"rows"`
-			Contest     Contest      `json:"contest"`
-		} `json:"result"`
-		Comment string `json:"comment,omitempty"`
-	}
-	var apiResp apiResponse
-	if err := json.Unmarshal(r.body, &apiResp); err != nil {
 		return nil, nil, err
 	}
 
@@ -82,7 +62,7 @@ func (c *client) GetContestStandings(ctx context.Context, id int) ([]Contestant,
 			)
 		}
 
-		return nil, nil, fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, apiResp.Comment)
+		return nil, nil, apiResp.failure()
 	}
 
 	return apiResp.Result.Contestants, &apiResp.Result.Contest, nil
@@ -91,29 +71,13 @@ func (c *client) GetContestStandings(ctx context.Context, id int) ([]Contestant,
 func (c *client) GetContests(ctx context.Context) ([]Contest, error) {
 	endpoint := "contest.list"
 
-	resChan, err := c.makeRequest(ctx, endpoint)
+	apiResp, err := fetch[[]Contest](ctx, c, endpoint, "contest list")
 	if err != nil {
-		return nil, fmt.Errorf("making request: %w", err)
-	}
-
-	var r requestResult
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case r = <-resChan:
-	}
-
-	if r.err != nil {
-		return nil, fmt.Errorf("getting contest list from Codeforces: %w", r.err)
-	}
-
-	var apiResp apiResponse[Contest]
-	if err := json.Unmarshal(r.body, &apiResp); err != nil {
 		return nil, err
 	}
 
-	if apiResp.Status != "OK" {
-		return nil, fmt.Errorf("%w: %s", ErrCodeforcesReturnedFail, apiResp.Comment)
+	if err := apiResp.failure(); err != nil {
+		return nil, err
 	}
 
 	return apiResp.Result, nil
