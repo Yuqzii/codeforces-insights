@@ -1,14 +1,7 @@
 import esbuild from "esbuild";
+import { buildOptions, copyAssets } from "./esbuild-common.js";
 
 esbuild.build({
-	entryPoints: ["src/main.js", "src/style/style.css"],
-	bundle: true,
+	...buildOptions("https://api.cf-insights.org"),
 	minify: true,
-	outdir: "dist",
-	loader: {
-		".html": "text",
-	},
-	define: {
-		"process.env.API_URL": JSON.stringify(process.env.API_URL || "https://api.cf-insights.org")
-	},
-}).catch(() => process.exit(1));
+}).then(() => copyAssets()).catch(() => process.exit(1));
