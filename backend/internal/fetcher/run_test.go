@@ -4,87 +4,71 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
 	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
+	"github.com/yuqzii/codeforces-insights/internal/db"
 )
-
-type fakeContestFetcher struct {
-	find     func(context.Context, time.Duration) ([]*codeforces.Contest, error)
-	specific func(context.Context, int) (codeforces.Contest, error)
-	fetch    func(context.Context, *codeforces.Contest) error
-}
-
-func (f fakeContestFetcher) FindContestsToUpdate(ctx context.Context, maxAge time.Duration) ([]*codeforces.Contest, error) {
-	return f.find(ctx, maxAge)
-}
-
-func (f fakeContestFetcher) FindSpecificContest(ctx context.Context, id int) (codeforces.Contest, error) {
-	return f.specific(ctx, id)
-}
-
-func (f fakeContestFetcher) FetchContest(ctx context.Context, contest *codeforces.Contest) error {
-	return f.fetch(ctx, contest)
-}
-
-func captureLogs() (*strings.Builder, func(string, ...any)) {
-	var logs strings.Builder
-	return &logs, func(format string, args ...any) {
-		line := fmt.Sprintf(format, args...)
-		logs.WriteString(line)
-		if !strings.HasSuffix(line, "\n") {
-			logs.WriteByte('\n')
-		}
-	}
-}
 
 func TestRunContestsSelection(t *testing.T) {
 	for _, tt := range []struct {
-		name         string
-		limit        int
-		specificID   int
-		wantCalls    []string
-		wantProgress string
+		name          string
+		limit         int
+		specificID    int
+		wantListCalls int
+		wantFetched   []int
 	}{
-		{"capped", 1, -1, []string{"list", "fetch 1"}, "Successfully fetched contest 1 (1/1)\n"},
-		{"specific overrides zero cap", 0, 3, []string{"list", "specific 3", "fetch 3"}, "Successfully fetched contest 3 (1/1)\n"},
-		{"zero cap", 0, -1, []string{"list"}, ""},
+		{"capped", 1, -1, 1, []int{1}},
+		{"specific overrides zero cap", 0, 3, 2, []int{3}},
+		{"zero cap", 0, -1, 1, nil},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			ctx := t.Context()
-			var calls []string
-			f := fakeContestFetcher{
-				find: func(gotCtx context.Context, age time.Duration) ([]*codeforces.Contest, error) {
-					require.Equal(t, ctx, gotCtx)
+			var listCalls, staleCalls int
+			var fetched []int
+			provider := fakeContestProvider{
+				list: func() ([]codeforces.Contest, error) {
+					require.Equal(t, listCalls, staleCalls)
+					listCalls++
+					return []codeforces.Contest{
+						{ID: 1, Phase: "FINISHED"},
+						{ID: 2, Phase: "FINISHED"},
+						{ID: 3, Phase: "BEFORE"},
+					}, nil
+				},
+				standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+					require.Equal(t, tt.wantListCalls, listCalls)
+					fetched = append(fetched, id)
+					return nil, nil, nil
+				},
+				ratings: func(int) ([]codeforces.RatingChange, error) {
+					return nil, codeforces.ErrRatingChangesUnavailable
+				},
+			}
+			repo := fakeContestRepository{
+				existing: func(ids []int) (map[int]struct{}, error) {
+					require.ElementsMatch(t, []int{1, 2}, ids)
+					return map[int]struct{}{2: {}}, nil
+				},
+				findStale: func(age time.Duration) ([]int, error) {
 					require.Equal(t, time.Hour, age)
-					calls = append(calls, "list")
-					return []*codeforces.Contest{{ID: 1}, {ID: 2}}, nil
+					staleCalls++
+					return []int{2}, nil
 				},
-				specific: func(gotCtx context.Context, id int) (codeforces.Contest, error) {
-					require.Equal(t, ctx, gotCtx)
-					calls = append(calls, fmt.Sprintf("specific %d", id))
-					return codeforces.Contest{ID: id}, nil
-				},
-				fetch: func(gotCtx context.Context, c *codeforces.Contest) error {
-					require.Equal(t, ctx, gotCtx)
-					calls = append(calls, fmt.Sprintf("fetch %d", c.ID))
-					return nil
+				upsert: func(c *codeforces.Contest) (int, error) {
+					return c.ID, nil
 				},
 			}
-			logs, logf := captureLogs()
-			require.NoError(t, RunContests(ctx, f, ContestRunOptions{
+			f := New(provider, repo, nil, nil, nil)
+			result, err := f.RunContests(t.Context(), ContestRunOptions{
 				MaxContestAge: time.Hour, MaxContestUpdates: tt.limit, ContestID: tt.specificID,
-			}, logf))
-			require.Equal(t, tt.wantCalls, calls)
-			count := 1
-			if tt.wantProgress == "" {
-				count = 0
-			}
-			require.Equal(t, fmt.Sprintf("Finding unfetched contests\nStarting fetching for %d contests\n%sFetched %d/%d contests\n",
-				count, tt.wantProgress, count, count), logs.String())
+			})
+			require.NoError(t, err)
+			require.Equal(t, ContestRunResult{Total: len(tt.wantFetched)}, result)
+			require.Equal(t, tt.wantListCalls, listCalls)
+			require.Equal(t, 1, staleCalls)
+			require.Equal(t, tt.wantFetched, fetched)
 		})
 	}
 }
@@ -96,66 +80,115 @@ func TestRunContestsRetryAndAccounting(t *testing.T) {
 		err error
 	}
 	attempts := []attempt{
-		{1, serverErr}, {1, fmt.Errorf("unrated: %w", codeforces.ErrRatingChangesUnavailable)},
+		{1, serverErr}, {1, nil},
 		{2, serverErr}, {2, nil},
 		{3, serverErr}, {3, serverErr},
-		{4, serverErr}, {4, fmt.Errorf("hidden: %w", ErrNoStandings)},
+		{4, serverErr}, {4, codeforces.ErrContestNotFound},
 		{5, errors.New("unexpected failure")},
 		{6, nil},
 	}
-	f := fakeContestFetcher{
-		find: func(context.Context, time.Duration) ([]*codeforces.Contest, error) {
-			return []*codeforces.Contest{{ID: 1}, {ID: 2}, {ID: 3}, {ID: 4}, {ID: 5}, {ID: 6}}, nil
+	ids := []int{1, 2, 3, 4, 5, 6}
+	var ratingCalls, upserts, resultInserts []int
+	provider := fakeContestProvider{
+		list: func() ([]codeforces.Contest, error) {
+			old := time.Now().Add(-30 * 24 * time.Hour)
+			contests := make([]codeforces.Contest, 0, len(ids))
+			for _, id := range ids {
+				contests = append(contests, codeforces.Contest{ID: id, Phase: "FINISHED", StartTime: old})
+			}
+			return contests, nil
 		},
-		fetch: func(_ context.Context, c *codeforces.Contest) error {
-			require.NotEmpty(t, attempts, "unexpected fetch for contest %d", c.ID)
+		standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+			require.NotEmpty(t, attempts, "unexpected fetch for contest %d", id)
 			a := attempts[0]
 			attempts = attempts[1:]
-			require.Equal(t, a.id, c.ID)
-			return a.err
+			require.Equal(t, a.id, id)
+			return nil, nil, a.err
+		},
+		ratings: func(id int) ([]codeforces.RatingChange, error) {
+			ratingCalls = append(ratingCalls, id)
+			if id == 1 {
+				return nil, fmt.Errorf("unrated: %w", codeforces.ErrRatingChangesUnavailable)
+			}
+			return []codeforces.RatingChange{{Handle: "tourist", OldRating: 1600}}, nil
 		},
 	}
-	logs, logf := captureLogs()
-	require.NoError(t, RunContests(t.Context(), f, ContestRunOptions{
+	q := &fakeQuerier{}
+	repo := fakeContestRepository{
+		existing: func(gotIDs []int) (map[int]struct{}, error) {
+			require.ElementsMatch(t, ids, gotIDs)
+			existing := make(map[int]struct{}, len(ids))
+			for _, id := range ids {
+				existing[id] = struct{}{}
+			}
+			return existing, nil
+		},
+		findStale: func(time.Duration) ([]int, error) {
+			return ids, nil
+		},
+		upsert: func(c *codeforces.Contest) (int, error) {
+			upserts = append(upserts, c.ID)
+			return c.ID, nil
+		},
+		upsertTx: func(gotQ db.Querier, c *codeforces.Contest) (int, error) {
+			require.Same(t, q, gotQ)
+			return c.ID, nil
+		},
+		insert: func(gotQ db.Querier, _ []codeforces.Contestant, id int) error {
+			require.Same(t, q, gotQ)
+			resultInserts = append(resultInserts, id)
+			return nil
+		},
+	}
+	tx := fakeTxManager(func(ctx context.Context, run func(db.Querier) error) error {
+		require.Equal(t, t.Context(), ctx)
+		return run(q)
+	})
+	f := New(provider, repo, nil, nil, tx)
+	result, err := f.RunContests(t.Context(), ContestRunOptions{
 		MaxContestUpdates: -1, ContestID: -1, RetryCount: 1,
-	}, logf))
+	})
+	require.NoError(t, err)
 	require.Empty(t, attempts)
-	require.Equal(t, "Finding unfetched contests\nStarting fetching for 6 contests\n"+
-		fmt.Sprintf("Fetching contest 1 failed, retrying: %v\n", serverErr)+
-		fmt.Sprintf("Fetching contest 2 failed, retrying: %v\n", serverErr)+
-		"Successfully fetched contest 2 (2/6)\n"+
-		fmt.Sprintf("Fetching contest 3 failed, retrying: %v\n", serverErr)+
-		fmt.Sprintf("Fetching contest 3 exceeded retry limit (1): %v\n", serverErr)+
-		fmt.Sprintf("Fetching contest 4 failed, retrying: %v\n", serverErr)+
-		"Fetched contest 4 (4/6), but standings were not available\n"+
-		"Failed to fetch contest 5: unexpected failure\n"+
-		"Successfully fetched contest 6 (6/6)\nFetched 4/6 contests\n", logs.String())
+	require.Equal(t, []int{1, 2, 6}, ratingCalls)
+	require.Equal(t, []int{1, 4}, upserts)
+	require.Equal(t, []int{2, 6}, resultInserts)
+	require.Equal(t, ContestRunResult{Total: 6, Failed: 2}, result)
 }
 
 func TestRunContestsSelectionErrors(t *testing.T) {
 	selectionErr := errors.New("upstream failed")
 	for _, tt := range []struct {
-		name    string
-		listErr error
-		wantLog string
+		name          string
+		listErr       error
+		wantErr       error
+		wantListCalls int
 	}{
-		{"list error stops before override", selectionErr, "Failed to find contests to update: upstream failed\n"},
-		{"specific error stops before fetching", nil, "Failed to find contest 3: upstream failed\n"},
+		{"list error stops before override", selectionErr, selectionErr, 1},
+		{"specific error stops before fetching", nil, ErrContestNotInList, 2},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			f := fakeContestFetcher{
-				find: func(context.Context, time.Duration) ([]*codeforces.Contest, error) {
-					return nil, tt.listErr
-				},
-				specific: func(context.Context, int) (codeforces.Contest, error) {
-					require.NoError(t, tt.listErr, "override ran after list failure")
-					return codeforces.Contest{}, selectionErr
+			listCalls := 0
+			provider := fakeContestProvider{
+				list: func() ([]codeforces.Contest, error) {
+					listCalls++
+					return []codeforces.Contest{{ID: 1, Phase: "FINISHED"}}, tt.listErr
 				},
 			}
-			logs, logf := captureLogs()
-			err := RunContests(t.Context(), f, ContestRunOptions{MaxContestUpdates: -1, ContestID: 3}, logf)
-			require.ErrorIs(t, err, selectionErr)
-			require.Equal(t, "Finding unfetched contests\n"+tt.wantLog, logs.String())
+			repo := fakeContestRepository{
+				existing: func(ids []int) (map[int]struct{}, error) {
+					require.Equal(t, []int{1}, ids)
+					return nil, nil
+				},
+				findStale: func(time.Duration) ([]int, error) {
+					return nil, nil
+				},
+			}
+			f := New(provider, repo, nil, nil, nil)
+			result, err := f.RunContests(t.Context(), ContestRunOptions{MaxContestUpdates: -1, ContestID: 3})
+			require.ErrorIs(t, err, tt.wantErr)
+			require.Equal(t, ContestRunResult{}, result)
+			require.Equal(t, tt.wantListCalls, listCalls)
 		})
 	}
 }
