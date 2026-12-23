@@ -1,7 +1,7 @@
 import { SolvedTags, SolvedRatings, RatingHistory, hideLoader, showLoader, getRatingColor } from "./charts.js";
 import { getPercentile, getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { clearProblemContainer, markProblemsStale, problemContainerRoot, recommendProblems, setRatingRange } from "./recommendation.js";
 import { showError, toggleContentVisibility } from "./error.js"
+import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
 
 const toggleOtherTags = document.getElementById("toggle-other-tags");
 const toggle800Probs = document.getElementById("toggle-800-rating");
@@ -178,7 +178,8 @@ function handleUserInfo(userInfo, signal) {
 		// Update rating range for recommended problems
 		const maxRatingDiff = 150;
 		const maxRating = Math.max(1100, userInfo.rating + maxRatingDiff); // Recommend at least [800, 1100]
-		setRatingRange(userInfo.rating - maxRatingDiff, maxRating);
+		setMinRating(userInfo.rating - maxRatingDiff);
+		setMaxRating(maxRating);
 	} else {
 		percentileElem.textContent = "-";
 		percentileElem.classList.remove("glow-text", "weight-600");
@@ -189,7 +190,9 @@ function handleUserInfo(userInfo, signal) {
 		peakRating.textContent = "-";
 		peakRating.classList.remove("glow-color", "weight-450");
 
-		setRatingRange(800, 1100); // Recommend low rated problems for user without rating.
+		// Recommend low rated problems for user without rating.
+		setMinRating(800);
+		setMaxRating(1100);
 	}
 
 	hideLoader(userDetailsEl);
