@@ -1,4 +1,5 @@
 import { defineConfig } from "vite";
+import { svelte } from "@sveltejs/vite-plugin-svelte";
 
 export default defineConfig(({ command }) => {
 	const defaultApiUrl = command === "serve" ? "/api" : "https://api.cf-insights.org";
@@ -19,5 +20,6 @@ export default defineConfig(({ command }) => {
 			// Mounts without file-change notifications need polling
 			watch: { usePolling: true },
 		},
+		plugins: [svelte()],
 	};
 });
