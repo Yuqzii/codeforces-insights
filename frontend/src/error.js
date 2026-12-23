@@ -1,4 +1,4 @@
-import errorHTML from "./templates/error.html";
+import errorHTML from "./templates/error.html?raw";
 
 const errorTemplate = loadErrorTemplate();
 
