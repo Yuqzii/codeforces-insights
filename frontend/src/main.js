@@ -4,7 +4,7 @@ import { observeAndAnimate } from "./entrance-anim.js";
 import { listenForSearch } from "./search.js";
 
 const root = document.documentElement;
-export const main = document.querySelector("main");
+const main = document.querySelector("main");
 const footer = document.querySelector("footer");
 
 const dots = document.getElementById("grid-dots");
@@ -27,7 +27,10 @@ document.addEventListener("DOMContentLoaded", () => {
 		setTheme(theme);
 	});
 
-	listenForSearch();
+	listenForSearch(() => {
+		showMain();
+		main.scrollIntoView({ behavior: "smooth" });
+	});
 
 	const analyticsCards = document.querySelectorAll(".card");
 	observeAndAnimate(analyticsCards);
@@ -67,7 +70,7 @@ function updateCursorCSS() {
 	requestAnimationFrame(updateCursorCSS);
 }
 
-export function showMain() {
+function showMain() {
 	// Make initially hidden content appear and give them their CSS defined style.
 	main.removeAttribute("style");
 	footer.removeAttribute("style");
