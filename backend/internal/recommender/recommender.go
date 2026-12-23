@@ -17,10 +17,18 @@ import (
 )
 
 type ProblemRepository interface {
-	GetProblemsFromContests(ctx context.Context, ids []int) (map[int][]codeforces.Problem, error)
+	GetProblemsFromContests(ctx context.Context, ids []int) (map[int][]db.ContestProblem, error)
 	// Should return all problems matching at least one tag.
 	GetProblemsWithTags(ctx context.Context, tags []string, minRat, maxRat int) (
 		[]codeforces.Problem, error)
+}
+
+type Request struct {
+	Count               int
+	MinRating           int
+	MaxRating           int
+	Lookback            int
+	AcceptedSubmissions []codeforces.Submission
 }
 
 type recommender struct {
@@ -38,9 +46,40 @@ func New(repo ProblemRepository) *recommender {
 }
 
 var (
-	ErrNoUnsolvedProblem = errors.New("there are no unsolved problems for this contest")
-	ErrInvalidIndices    = errors.New("given problem indices are invalid")
+	errNoUnsolvedProblem    = errors.New("there are no unsolved problems for this contest")
+	ErrNoUnsolvedProblems   = errors.New("there are no unsolved problems")
+	ErrFindUnsolvedProblems = errors.New("finding unsolved problems")
+	ErrHashSolvedProblems   = errors.New("hashing solved problems")
+	ErrInvalidIndices       = errors.New("given problem indices are invalid")
 )
+
+func (r *recommender) Recommend(ctx context.Context, req Request) ([]*ProbWithScore, error) {
+	subs := slices.Clone(req.AcceptedSubmissions)
+	solvedByContest := r.findSolvedRecentContests(subs, req.Lookback)
+	unsolved, err := r.findUnsolvedProblems(ctx, solvedByContest)
+	if err != nil {
+		return nil, err
+	}
+	if len(unsolved) == 0 {
+		return nil, ErrNoUnsolvedProblems
+	}
+
+	allSolvedProbs := make([]*codeforces.Problem, len(subs))
+	for i := range subs {
+		allSolvedProbs[i] = &subs[i].Problem
+	}
+	solvedHashes, err := r.getSolvedProblemHashes(ctx, allSolvedProbs)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrHashSolvedProblems, err)
+	}
+
+	disallowedProbs := make(map[int64]struct{}, len(solvedHashes))
+	for _, hash := range solvedHashes {
+		disallowedProbs[hash] = struct{}{}
+	}
+
+	return r.recommendFromUnsolved(ctx, unsolved, disallowedProbs, req.Count, req.MinRating, req.MaxRating)
+}
 
 // Converts all the problems tags into a vector, and compares the direction of this vector
 // to each vector of other problems with at least one tag in common to find the most similar problems.
@@ -51,7 +90,7 @@ var (
 // @param minRat Minimum rating of recommended problems.
 // @param maxRat Maximum rating of recommended problems.
 // @return A slice of length cnt, the recommended problems.
-func (r *recommender) Recommend(ctx context.Context, probs []*codeforces.Problem,
+func (r *recommender) recommendFromUnsolved(ctx context.Context, probs []*codeforces.Problem,
 	disallowedProbs map[int64]struct{}, cnt, minRat, maxRat int) ([]*ProbWithScore, error) {
 
 	tags := make([]string, 0)
@@ -99,8 +138,8 @@ func (r *recommender) Recommend(ctx context.Context, probs []*codeforces.Problem
 }
 
 // @param solvedByContest Map with key as contest ID and value as slice of problems.
-// This should generally be the output of FindSolvedRecentContests.
-func (r *recommender) FindUnsolvedProblems(ctx context.Context,
+// This should generally be the output of findSolvedRecentContests.
+func (r *recommender) findUnsolvedProblems(ctx context.Context,
 	solvedByContest map[int][]*codeforces.Problem) ([]*codeforces.Problem, error) {
 
 	unsolved := make([]*codeforces.Problem, 0, len(solvedByContest))
@@ -113,7 +152,7 @@ func (r *recommender) FindUnsolvedProblems(ctx context.Context,
 
 		unsolvedProb, err := r.findFirstUnsolvedProblem(ctx, contestID, indices)
 		if err != nil {
-			if errors.Is(err, ErrNoUnsolvedProblem) {
+			if errors.Is(err, errNoUnsolvedProblem) {
 				continue
 			}
 
@@ -122,12 +161,7 @@ func (r *recommender) FindUnsolvedProblems(ctx context.Context,
 				continue
 			}
 
-			if errors.Is(err, ErrInvalidIndices) {
-				return nil, fmt.Errorf("finding unsolved problems: %w", err)
-			}
-
-			log.Printf("Error finding unsolved problem for contest %d and indices %v: %v\n",
-				contestID, indices, err)
+			return nil, fmt.Errorf("%w: %w", ErrFindUnsolvedProblems, err)
 		}
 
 		unsolved = append(unsolved, unsolvedProb)
@@ -136,7 +170,7 @@ func (r *recommender) FindUnsolvedProblems(ctx context.Context,
 	return unsolved, nil
 }
 
-func (r *recommender) FindSolvedRecentContests(subs []codeforces.Submission,
+func (r *recommender) findSolvedRecentContests(subs []codeforces.Submission,
 	lookback int) map[int][]*codeforces.Problem {
 
 	// Sort submissions in descending order of submission time.
@@ -169,7 +203,7 @@ func (r *recommender) FindSolvedRecentContests(subs []codeforces.Submission,
 	return probsByContest
 }
 
-func (r *recommender) GetSolvedProblemHashes(ctx context.Context, probs []*codeforces.Problem) ([]int64, error) {
+func (r *recommender) getSolvedProblemHashes(ctx context.Context, probs []*codeforces.Problem) ([]int64, error) {
 	contestIDs := make([]int, 0)
 	for _, p := range probs {
 		contestIDs = append(contestIDs, p.ContestID)
@@ -193,11 +227,11 @@ func (r *recommender) GetSolvedProblemHashes(ctx context.Context, probs []*codef
 
 		// Find actual problem index.
 		j := sort.Search(len(actualProbs), func(i int) bool {
-			return actualProbs[i].Index >= p.Index
+			return actualProbs[i].ContestIndex >= p.Index
 		})
 
-		if j < len(actualProbs) && actualProbs[j].Index == p.Index {
-			hashes = append(hashes, actualProbs[j].Hash())
+		if j < len(actualProbs) && actualProbs[j].ContestIndex == p.Index {
+			hashes = append(hashes, actualProbs[j].Problem.Hash())
 		}
 	}
 
@@ -228,22 +262,22 @@ func (r *recommender) findFirstUnsolvedProblem(ctx context.Context, contestID in
 	}
 
 	// Sort problems by index (A, B, C, D1, D2, ...).
-	slices.SortFunc(allProbs, func(a, b codeforces.Problem) int {
-		return strings.Compare(a.Index, b.Index)
+	slices.SortFunc(allProbs, func(a, b db.ContestProblem) int {
+		return strings.Compare(a.ContestIndex, b.ContestIndex)
 	})
 	slices.Sort(indices)
 
 	for i := range indices {
-		if indices[i] != allProbs[i].Index {
-			return &allProbs[i], nil
+		if indices[i] != allProbs[i].ContestIndex {
+			return &allProbs[i].Problem, nil
 		}
 	}
 
 	if len(indices) == len(allProbs) {
-		return nil, ErrNoUnsolvedProblem
+		return nil, errNoUnsolvedProblem
 	}
 
-	return &allProbs[len(indices)], nil
+	return &allProbs[len(indices)].Problem, nil
 }
 
 func (r *recommender) getIdxOfTag(tag string) int {
