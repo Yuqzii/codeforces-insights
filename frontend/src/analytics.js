@@ -1,35 +1,32 @@
-import { SolvedTags, SolvedRatings, RatingHistory, } from "./charts.js";
+import { SolvedTags, RatingHistory, } from "./charts.js";
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
 import { showError, toggleContentVisibility } from "./error.js"
 import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
+import { solvedStats } from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
 import { mount } from "svelte";
 import UserInfoCard from "./components/UserInfoCard.svelte";
+import SolvedRatingsCard from "./components/SolvedRatingsCard.svelte";
 
 const toggleOtherTags = document.getElementById("toggle-other-tags");
-const toggle800Probs = document.getElementById("toggle-800-rating");
 export const solvedTags = new SolvedTags(toggleOtherTags);
-export const solvedRatings = new SolvedRatings(toggle800Probs);
 export const ratingHistory = new RatingHistory();
 
 const userInfoRoot = document.getElementById("user-info-root");
 mount(UserInfoCard, { target: userInfoRoot });
 
+const solvedRatingsRoot = document.getElementById("solved-ratings-root");
+mount(SolvedRatingsCard, { target: solvedRatingsRoot });
+
 const solvedTagsEl = document.getElementById("solved-tags");
-const solvedRatingsEl = document.getElementById("solved-ratings");
 const ratingHistoryEl = document.getElementById("rating-history");
 
 document.addEventListener("DOMContentLoaded", () => {
 	solvedTags.updateChart();
-	solvedRatings.updateChart();
 	ratingHistory.updateChart();
 
 	toggleOtherTags.addEventListener("click", () => {
 		solvedTags.toggleOther();
-	});
-
-	toggle800Probs.addEventListener("click", () => {
-		solvedRatings.toggle800Rating();
 	});
 });
 
@@ -38,12 +35,10 @@ export async function updateAnalytics(handle, signal) {
 	solvedTags.loading = true;
 	toggleOtherTags.style.display = "none";
 	solvedTags.updateChart();
-	solvedRatings.loading = true;
-	toggle800Probs.style.display = "none";
-	solvedRatings.updateChart();
+
+	solvedStats.loading = true;
 
 	toggleContentVisibility(solvedTagsEl, true);
-	toggleContentVisibility(solvedRatingsEl, true);
 	toggleContentVisibility(ratingHistoryEl, true);
 
 	ratingHistory.loading = true;
@@ -84,8 +79,9 @@ export async function updateAnalytics(handle, signal) {
 		if (err.name === "AbortError") throw err;
 		toggleContentVisibility(solvedTagsEl, false);
 		showError(err, solvedTagsEl);
-		toggleContentVisibility(solvedRatingsEl, false);
-		showError(err, solvedRatingsEl);
+
+		solvedStats.loading = false;
+		solvedStats.error = err;
 
 		// Show error without hiding entire chart, as the rating history fetch can still succeed.
 		showError(err, ratingHistoryEl);
@@ -201,10 +197,8 @@ function updateTags(tagCnts) {
 }
 
 function updateSolvedRatings(ratingCnts) {
-	solvedRatings.updateData(ratingCnts);
-	solvedRatings.loading = false;
-	toggle800Probs.style.display = "inline";
-	solvedRatings.updateChart();
+	solvedStats.ratings = ratingCnts;
+	solvedStats.loading = false;
 }
 
 function updateRatingChanges(ratingChanges) {

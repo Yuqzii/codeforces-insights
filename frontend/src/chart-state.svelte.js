@@ -1,3 +1,5 @@
+export const ANIM_DURATION = 750; // Time in ms.
+
 class SolvedStats {
 	ratings = $state.raw(null);
 	loading = $state(null);

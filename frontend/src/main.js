@@ -1,4 +1,4 @@
-import { solvedTags, solvedRatings, ratingHistory } from "./analytics.js";
+import { solvedTags, ratingHistory } from "./analytics.js";
 import { getColors } from "./charts.js";
 import { observeAndAnimate } from "./entrance-anim.js";
 import { listenForSearch } from "./search.js";
@@ -60,7 +60,6 @@ function setTheme(theme) {
 	root.classList.add(theme);
 	localStorage.setItem("theme", theme);
 	getColors(); // Update chart colors
-	solvedRatings.updateChart();
 	solvedTags.updateChart();
 	ratingHistory.updateChart();
 }

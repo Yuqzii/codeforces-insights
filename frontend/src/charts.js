@@ -1,3 +1,5 @@
+import { chartColors } from "./chart-state.svelte.js";
+
 // eslint-disable-next-line no-unused-vars
 var fgColor, bgColor, bg1Color, bg2Color, shadowColor, borderColor;
 var redColor, orangeColor, greenColor, yellowColor, blueColor, purpleColor, aquaColor;
@@ -349,6 +351,16 @@ export function getColors() {
 	Chart.defaults.plugins.tooltip.borderColor = fgColor;
 	Chart.defaults.plugins.tooltip.bodyColor = fgColor;
 	Chart.defaults.plugins.tooltip.titleColor = fgColor;
+
+	chartColors.current = {
+		red: redColor,
+		orange: orangeColor,
+		green: greenColor,
+		yellow: yellowColor,
+		blue: blueColor,
+		purple: purpleColor,
+		aqua: aquaColor,
+	};
 }
 
 export function getRatingColor(rating) {
