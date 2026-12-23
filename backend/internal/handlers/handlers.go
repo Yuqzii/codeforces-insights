@@ -1,50 +1,28 @@
 package handlers
 
 import (
-	"context"
 	"encoding/json"
 	"log"
 	"net/http"
 	"strconv"
-
-	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 )
-
-type ContestResultsProvider interface {
-	GetContestResults(ctx context.Context, id int) (
-		[]codeforces.Contestant, *codeforces.Contest, error)
-	GetContestResultsFromHandle(ctx context.Context, handle string) (
-		[]codeforces.Contestant, error)
-}
 
 type PercentileProvider interface {
 	GetPercentile(rating int) float64
 }
 
 type Handler struct {
-	crp        ContestResultsProvider
-	perf       perfManager
+	perf       PerformanceProvider
 	percentile PercentileProvider
 	rec        RecommendationProvider
 }
 
-func New(crp ContestResultsProvider, percentile PercentileProvider, rec RecommendationProvider,
-	perfJobsBuffer int, perfWorkers int) *Handler {
-	h := &Handler{
-		crp: crp,
-		perf: perfManager{
-			jobs: make(chan perfJob, perfJobsBuffer),
-			crp:  crp,
-		},
+func New(perf PerformanceProvider, percentile PercentileProvider, rec RecommendationProvider) *Handler {
+	return &Handler{
+		perf:       perf,
 		percentile: percentile,
 		rec:        rec,
 	}
-
-	for range perfWorkers {
-		go h.perf.worker()
-	}
-
-	return h
 }
 
 func (h *Handler) HandlePercentile(w http.ResponseWriter, r *http.Request) {

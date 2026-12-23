@@ -10,6 +10,7 @@ import (
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 	"github.com/yuqzii/codeforces-insights/internal/db"
 	"github.com/yuqzii/codeforces-insights/internal/handlers"
+	"github.com/yuqzii/codeforces-insights/internal/performance"
 	"github.com/yuqzii/codeforces-insights/internal/recommender"
 	"github.com/yuqzii/codeforces-insights/internal/stats"
 	"github.com/yuqzii/codeforces-insights/internal/store"
@@ -51,12 +52,15 @@ func main() {
 	}
 	percentile := stats.NewPercentile(cfUsers)
 
+	log.Println("Setting up performance coordinator")
+	perf := performance.New(store, perfJobsBuffer, perfWorkerCnt)
+
 	log.Println("Setting up recommender")
 	rec := recommender.New(db)
 
 	log.Println("Setting up API handler")
 
-	h := handlers.New(store, percentile, rec, perfJobsBuffer, perfWorkerCnt)
+	h := handlers.New(perf, percentile, rec)
 
 	log.Println("Setting up server")
 	mux := http.NewServeMux()
