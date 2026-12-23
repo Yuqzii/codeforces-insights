@@ -2,6 +2,7 @@ package recommender
 
 import (
 	"context"
+	"errors"
 	"runtime"
 	"slices"
 	"sync"
@@ -9,7 +10,9 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
+	"github.com/yuqzii/codeforces-insights/internal/db"
 )
 
 type mockProblemRepository struct {
@@ -17,17 +20,116 @@ type mockProblemRepository struct {
 }
 
 func (m *mockProblemRepository) GetProblemsFromContests(ctx context.Context, ids []int) (
-	map[int][]codeforces.Problem, error) {
+	map[int][]db.ContestProblem, error) {
 
 	args := m.Called(ids)
-	return args.Get(0).(map[int][]codeforces.Problem), args.Error(1)
+	problems, _ := args.Get(0).(map[int][]db.ContestProblem)
+	return problems, args.Error(1)
 }
 
 func (m *mockProblemRepository) GetProblemsWithTags(ctx context.Context, tags []string, minRat, maxRat int) (
 	[]codeforces.Problem, error) {
 
-	args := m.Called(tags)
-	return args.Get(0).([]codeforces.Problem), args.Error(1)
+	args := m.Called(tags, minRat, maxRat)
+	problems, _ := args.Get(0).([]codeforces.Problem)
+	return problems, args.Error(1)
+}
+
+func contestProblems(problems ...codeforces.Problem) []db.ContestProblem {
+	result := make([]db.ContestProblem, len(problems))
+	for i, p := range problems {
+		result[i] = db.ContestProblem{ContestIndex: p.Index, Problem: p}
+	}
+	return result
+}
+
+func TestRecommend(t *testing.T) {
+	m := new(mockProblemRepository)
+	r := New(m)
+	const (
+		div2 = 4001
+		div1 = 4000
+	)
+	own := codeforces.Problem{ContestID: div2, Index: "A", Tags: []string{"graphs"}, Rating: 1600}
+	sharedSolved := codeforces.Problem{ContestID: div1, Index: "A", Tags: []string{"dp"}, Rating: 1600}
+	sharedSeed := codeforces.Problem{ContestID: div1, Index: "B", Tags: []string{"dp"}, Rating: 1600}
+	problems := map[int][]db.ContestProblem{
+		div2: {
+			{ContestIndex: "A", Problem: own},
+			{ContestIndex: "B", Problem: sharedSolved},
+			{ContestIndex: "C", Problem: sharedSeed},
+		},
+	}
+	lowest := codeforces.Problem{ContestID: 1000, Index: "A", Tags: []string{"dp"}, Rating: 1500}
+	middle := codeforces.Problem{ContestID: 2000, Index: "A", Tags: []string{"dp"}, Rating: 1600}
+	highest := codeforces.Problem{ContestID: 3000, Index: "A", Tags: []string{"dp"}, Rating: 1700}
+	m.On("GetProblemsFromContests", []int{div2}).Return(problems, nil).Once()
+	m.On("GetProblemsFromContests", []int{div2, div2, div2, 999}).Return(problems, nil).Once()
+	m.On("GetProblemsWithTags", []string{"dp"}, 1500, 1700).
+		Return([]codeforces.Problem{highest, sharedSolved, sharedSeed, middle, lowest}, nil).Once()
+
+	recs, err := r.Recommend(context.Background(), Request{
+		Count: 2, MinRating: 1500, MaxRating: 1700, Lookback: 1,
+		AcceptedSubmissions: []codeforces.Submission{
+			{ContestID: 999, Problem: codeforces.Problem{ContestID: 999, Index: "Z"}, Timestamp: 1},
+			{ContestID: div2, Problem: codeforces.Problem{ContestID: div2, Index: "B"},
+				Author: codeforces.Party{ParticipantType: "CONTESTANT"}, Timestamp: 4},
+			{ContestID: div2, Problem: codeforces.Problem{ContestID: div2, Index: "A"},
+				Author: codeforces.Party{ParticipantType: "CONTESTANT"}, Timestamp: 3},
+			{ContestID: div2, Problem: codeforces.Problem{ContestID: div2, Index: "Z"}, Timestamp: 2},
+		},
+	})
+
+	require.NoError(t, err)
+	require.Len(t, recs, 2)
+	assert.Equal(t, []codeforces.Problem{middle, highest}, []codeforces.Problem{*recs[0].Problem, *recs[1].Problem})
+	assert.Less(t, recs[0].Score, recs[1].Score)
+	m.AssertExpectations(t)
+}
+
+func TestRecommendErrors(t *testing.T) {
+	sub := codeforces.Submission{
+		ContestID: 42,
+		Problem:   codeforces.Problem{ContestID: 42, Index: "A"},
+		Author:    codeforces.Party{ParticipantType: "CONTESTANT"},
+	}
+	repoErr := errors.New("repository error")
+	cases := []struct {
+		name        string
+		subs        []codeforces.Submission
+		setup       func(*mockProblemRepository)
+		expectedErr error
+	}{
+		{"no seeds", []codeforces.Submission{sub}, func(m *mockProblemRepository) {
+			m.On("GetProblemsFromContests", []int{42}).Return(map[int][]db.ContestProblem{
+				42: contestProblems(sub.Problem),
+			}, nil).Once()
+		}, ErrNoUnsolvedProblems},
+		{"invalid indices", []codeforces.Submission{sub, sub}, func(m *mockProblemRepository) {
+			m.On("GetProblemsFromContests", []int{42}).Return(map[int][]db.ContestProblem{
+				42: contestProblems(sub.Problem),
+			}, nil).Once()
+		}, ErrInvalidIndices},
+		{"unsolved lookup failure", []codeforces.Submission{sub}, func(m *mockProblemRepository) {
+			m.On("GetProblemsFromContests", []int{42}).Return(nil, repoErr).Once()
+		}, ErrFindUnsolvedProblems},
+		{"solved lookup failure", []codeforces.Submission{sub}, func(m *mockProblemRepository) {
+			m.On("GetProblemsFromContests", []int{42}).Return(map[int][]db.ContestProblem{
+				42: contestProblems(sub.Problem, codeforces.Problem{ContestID: 42, Index: "B"}),
+			}, nil).Once()
+			m.On("GetProblemsFromContests", []int{42}).Return(nil, repoErr).Once()
+		}, ErrHashSolvedProblems},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			m := new(mockProblemRepository)
+			tc.setup(m)
+			recs, err := New(m).Recommend(context.Background(), Request{Lookback: 1, AcceptedSubmissions: tc.subs})
+			assert.ErrorIs(t, err, tc.expectedErr)
+			assert.Nil(t, recs)
+			m.AssertExpectations(t)
+		})
+	}
 }
 
 func TestGetIdxOfTagConcurrentFirstUse(t *testing.T) {
@@ -70,7 +172,7 @@ func TestGetIdxOfTagConcurrentFirstUse(t *testing.T) {
 	assert.Equal(t, map[string]int{"dp": 0}, r.tagToIndex)
 }
 
-func TestRecommend(t *testing.T) {
+func TestRecommendFromUnsolved(t *testing.T) {
 	m := new(mockProblemRepository)
 	r := New(m)
 
@@ -91,12 +193,12 @@ func TestRecommend(t *testing.T) {
 			},
 		}
 
-		mockCall := m.On("GetProblemsWithTags", []string{"dp", "math"}).Return([]codeforces.Problem{
+		mockCall := m.On("GetProblemsWithTags", []string{"dp", "math"}, 0, 0).Return([]codeforces.Problem{
 			*input[0], *expected.Problem,
 		}, nil)
 		defer mockCall.Unset()
 
-		res, err := r.Recommend(context.Background(), input, emptySet, 1, 0, 0)
+		res, err := r.recommendFromUnsolved(context.Background(), input, emptySet, 1, 0, 0)
 		assert.Nil(t, err)
 		assert.NotZero(t, len(res))
 		assert.Equal(t, expected.Problem.Name, res[0].Problem.Name, "Recommended same problem as in input.")
@@ -116,10 +218,10 @@ func TestRecommend(t *testing.T) {
 			{Index: "B", Tags: []string{"math", "dsu"}},
 		}
 		allProbs = append(allProbs, expected...)
-		mockCall := m.On("GetProblemsWithTags", []string{"graph", "greedy"}).Return(allProbs, nil)
+		mockCall := m.On("GetProblemsWithTags", []string{"graph", "greedy"}, 0, 0).Return(allProbs, nil)
 		defer mockCall.Unset()
 
-		res, err := r.Recommend(context.Background(), input, emptySet, 2, 0, 0)
+		res, err := r.recommendFromUnsolved(context.Background(), input, emptySet, 2, 0, 0)
 
 		assert.Nil(t, err)
 		assert.Equal(t, len(res), 2, "Did not recommend the correct amount of problems.")
@@ -155,8 +257,8 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 			Tags:      []string{"dp", "brute force"},
 		}
 
-		mockCall := m.On("GetProblemsFromContests", []int{1}).Return(map[int][]codeforces.Problem{
-			1: {
+		mockCall := m.On("GetProblemsFromContests", []int{1}).Return(map[int][]db.ContestProblem{
+			1: contestProblems([]codeforces.Problem{
 				{
 					Name:      "Impossible Problem",
 					ContestID: 1,
@@ -173,7 +275,7 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 					Index:     "A",
 					Tags:      []string{"dp", "brute force"},
 				}, expected,
-			},
+			}...),
 		}, nil)
 		defer mockCall.Unset()
 
@@ -191,8 +293,8 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 			Tags:      []string{"graph", "dsu"},
 		}
 
-		mockCall := m.On("GetProblemsFromContests", []int{42}).Return(map[int][]codeforces.Problem{
-			42: {
+		mockCall := m.On("GetProblemsFromContests", []int{42}).Return(map[int][]db.ContestProblem{
+			42: contestProblems([]codeforces.Problem{
 				{
 					Name:      "Kniv og Gaffel (Easy version)",
 					ContestID: 42,
@@ -221,7 +323,7 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 					Index:     "D2",
 					Tags:      []string{"greedy", "brute force"},
 				},
-			},
+			}...),
 		}, nil)
 		defer mockCall.Unset()
 
@@ -239,8 +341,8 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 			Tags:      []string{"graph", "dsu"},
 		}
 
-		mockCall := m.On("GetProblemsFromContests", []int{42}).Return(map[int][]codeforces.Problem{
-			42: {
+		mockCall := m.On("GetProblemsFromContests", []int{42}).Return(map[int][]db.ContestProblem{
+			42: contestProblems([]codeforces.Problem{
 				{
 					Name:      "Kniv og Gaffel (Easy version)",
 					ContestID: 42,
@@ -258,7 +360,7 @@ func TestFindFirstUnsolvedProblem(t *testing.T) {
 					Tags:      []string{"greedy", "brute force"},
 				},
 				expected,
-			},
+			}...),
 		}, nil)
 		defer mockCall.Unset()
 
@@ -311,11 +413,11 @@ func TestGetSolvedProblemHashesIgnoresUnstoredIndices(t *testing.T) {
 				expectedHashes[i] = codeforces.HashProblemIndex(contestID, index)
 			}
 
-			m.On("GetProblemsFromContests", contestIDs).Return(map[int][]codeforces.Problem{
-				contestID: storedProblems,
+			m.On("GetProblemsFromContests", contestIDs).Return(map[int][]db.ContestProblem{
+				contestID: contestProblems(storedProblems...),
 			}, nil).Once()
 
-			actual, err := r.GetSolvedProblemHashes(context.Background(), solvedProblems)
+			actual, err := r.getSolvedProblemHashes(context.Background(), solvedProblems)
 
 			assert.NoError(t, err)
 			assert.Equal(t, expectedHashes, actual)
@@ -435,7 +537,7 @@ func TestFindSolvedRecentContests(t *testing.T) {
 		}
 
 		t.Run(tt.name, func(t *testing.T) {
-			actual := r.FindSolvedRecentContests(tt.args.subs, tt.args.lookback)
+			actual := r.findSolvedRecentContests(tt.args.subs, tt.args.lookback)
 
 			assert.Equal(t, tt.expected, actual)
 		})

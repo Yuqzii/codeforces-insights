@@ -4,6 +4,7 @@ import (
 	"context"
 )
 
+// Problem represents a problem as returned by Codeforces and stored in the problems table.
 type Problem struct {
 	Name      string   `json:"name" db:"name"`
 	ContestID int      `json:"contestId,omitempty" db:"contest_id"`

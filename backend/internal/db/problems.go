@@ -14,6 +14,13 @@ import (
 var ErrNoProblemsForContests = errors.New("there are no stored problems for these contests")
 var ErrTooManyProblems = errors.New("amount of problems exceeds alphabet")
 
+// ContestProblem pairs a stored problem with its index in a specific contest.
+// The index may shift when divisions share problems.
+type ContestProblem struct {
+	ContestIndex string
+	Problem      codeforces.Problem
+}
+
 func (db *db) GetProblemsWithTags(ctx context.Context, tags []string, minRat, maxRat int) (
 	[]codeforces.Problem, error) {
 
@@ -55,12 +62,12 @@ func (db *db) GetProblemsWithTagsTx(ctx context.Context, q Querier, tags []strin
 
 // @param id External Codeforces ID of the contest.
 // @return Map of problems slices belonging to the specified contests in ascending order of index.
-func (db *db) GetProblemsFromContests(ctx context.Context, ids []int) (map[int][]codeforces.Problem, error) {
+func (db *db) GetProblemsFromContests(ctx context.Context, ids []int) (map[int][]ContestProblem, error) {
 	return db.GetProblemsFromContestsTx(ctx, db.q, ids)
 }
 
 func (db *db) GetProblemsFromContestsTx(ctx context.Context, q Querier, ids []int) (
-	map[int][]codeforces.Problem, error) {
+	map[int][]ContestProblem, error) {
 
 	rows, err := q.Query(ctx, `
 		WITH reference_contest AS (
@@ -93,7 +100,7 @@ func (db *db) GetProblemsFromContestsTx(ctx context.Context, q Querier, ids []in
 	// When a new "group" starts the indices are corrected and problems are pushed into the problems slice,
 	// and probsDiv is cleared.
 	probsDiv := make([]probWithDiv, 0)
-	problems := make(map[int][]codeforces.Problem, 0)
+	problems := make(map[int][]ContestProblem)
 	for rows.Next() {
 		var prob probWithDiv
 		err := rows.Scan(&prob.Name, &prob.Index, &prob.Rating, &prob.Tags,
@@ -195,26 +202,25 @@ type probWithDiv struct {
 	StartTime time.Time `db:"start_time"`
 }
 
-// Converts []probWithDiv to []codeforces.Problem and updates their indices,
-// in case of multiple contests sharing problems.
+// Records the index in each contest separately from the stored problem identity.
 // @param probsDiv Slice of probWithDiv, must be sorted by div descending, and then by index ascending.
-func correctProblemIndices(probsDiv []probWithDiv, probs map[int][]codeforces.Problem) (
-	[]probWithDiv, map[int][]codeforces.Problem, error) {
+func correctProblemIndices(probsDiv []probWithDiv, probs map[int][]ContestProblem) (
+	[]probWithDiv, map[int][]ContestProblem, error) {
 
 	var increment uint8 = 0
 	contestIDs := make(map[int]struct{})
 
 	for i, p := range probsDiv {
-		newProb := p.Problem
-		newProb.Index = strings.TrimSpace(newProb.Index)
-
-		if err := updateIndex(&newProb, increment); err != nil {
+		problem := p.Problem
+		problem.Index = strings.TrimSpace(problem.Index)
+		index, err := shiftIndex(problem.Index, increment)
+		if err != nil {
 			return nil, nil, err
 		}
 
 		if i < len(probsDiv)-1 && probsDiv[i+1].Div < p.Div {
 			// Next problem is from a new contest, update increment.
-			increment = newProb.Index[0] - 'A' + 1
+			increment = index[0] - 'A' + 1
 			if increment >= 26 {
 				return nil, nil, ErrTooManyProblems
 			}
@@ -223,7 +229,7 @@ func correctProblemIndices(probsDiv []probWithDiv, probs map[int][]codeforces.Pr
 		contestIDs[p.ContestID] = struct{}{}
 		// Add problem to all contests it was part of.
 		for id := range contestIDs {
-			probs[id] = append(probs[id], newProb)
+			probs[id] = append(probs[id], ContestProblem{ContestIndex: index, Problem: problem})
 		}
 	}
 
@@ -232,19 +238,17 @@ func correctProblemIndices(probsDiv []probWithDiv, probs map[int][]codeforces.Pr
 	return probsDiv, probs, nil
 }
 
-func updateIndex(p *codeforces.Problem, increment uint8) error {
+func shiftIndex(index string, increment uint8) (string, error) {
 	// Early check for large increment to avoid possible overflow when adding later.
 	if increment >= 26 {
-		return ErrTooManyProblems
+		return "", ErrTooManyProblems
 	}
 
-	b := []byte(p.Index)
+	b := []byte(index)
 	b[0] += increment
 	if b[0] > 'Z' {
-		return ErrTooManyProblems
+		return "", ErrTooManyProblems
 	}
 
-	p.Index = string(b)
-
-	return nil
+	return string(b), nil
 }

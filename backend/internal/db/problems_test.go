@@ -1,6 +1,7 @@
 package db
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -68,15 +69,31 @@ func TestCorrectProblemIndices(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			mp := make(map[int][]codeforces.Problem)
+			mp := make(map[int][]ContestProblem)
 			_, got, err := correctProblemIndices(test.input, mp)
 			require.Nil(t, err)
 
 			for _, probs := range got {
 				for i, p := range probs {
-					assert.Equal(t, test.wants[i], p.Index, "problem %d has wrong index", i)
+					assert.Equal(t, test.wants[i], p.ContestIndex, "problem %d has wrong index", i)
+					assert.Equal(t, strings.TrimSpace(test.input[i].Index), p.Problem.Index)
 				}
 			}
 		})
 	}
+}
+
+func TestCorrectProblemIndicesKeepsCanonicalIdentity(t *testing.T) {
+	problems := []probWithDiv{
+		{Problem: codeforces.Problem{ContestID: 42, Index: "A"}, Div: 2},
+		{Problem: codeforces.Problem{ContestID: 41, Index: "A  "}, Div: 1},
+	}
+	_, got, err := correctProblemIndices(problems, make(map[int][]ContestProblem))
+	require.NoError(t, err)
+	shared := ContestProblem{ContestIndex: "B", Problem: codeforces.Problem{ContestID: 41, Index: "A"}}
+	assert.Equal(t, []ContestProblem{
+		{ContestIndex: "A", Problem: problems[0].Problem},
+		shared,
+	}, got[42])
+	assert.Equal(t, []ContestProblem{shared}, got[41])
 }

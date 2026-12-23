@@ -14,12 +14,7 @@ import (
 )
 
 type RecommendationProvider interface {
-	Recommend(ctx context.Context, probs []*codeforces.Problem, disallowedProbs map[int64]struct{},
-		cnt, minRat, maxRat int) ([]*recommender.ProbWithScore, error)
-	FindUnsolvedProblems(ctx context.Context, solvedByContest map[int][]*codeforces.Problem) (
-		[]*codeforces.Problem, error)
-	FindSolvedRecentContests(subs []codeforces.Submission, lookback int) map[int][]*codeforces.Problem
-	GetSolvedProblemHashes(ctx context.Context, probs []*codeforces.Problem) ([]int64, error)
+	Recommend(ctx context.Context, req recommender.Request) ([]*recommender.ProbWithScore, error)
 }
 
 type recommendReq struct {
@@ -71,48 +66,30 @@ func (h *Handler) HandleRecommend(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	ctx := r.Context()
-
-	solvedByContest := h.rec.FindSolvedRecentContests(data.AcceptedSubs, data.Lookback)
-	unsolved, err := h.rec.FindUnsolvedProblems(ctx, solvedByContest)
+	recs, err := h.rec.Recommend(r.Context(), recommender.Request{
+		Count:               data.Count,
+		MinRating:           data.MinRating,
+		MaxRating:           data.MaxRating,
+		Lookback:            data.Lookback,
+		AcceptedSubmissions: data.AcceptedSubs,
+	})
 	if err != nil {
-		if errors.Is(err, recommender.ErrInvalidIndices) {
+		switch {
+		case errors.Is(err, recommender.ErrHashSolvedProblems):
+			http.Error(w, "Failure hashing solved problems", http.StatusInternalServerError)
+			log.Printf("Error hashing solved problems: %v\n", err)
+		case errors.Is(err, recommender.ErrInvalidIndices):
 			http.Error(w, "Invalid indices in recent solved problems", http.StatusBadRequest)
-			return
+		case errors.Is(err, recommender.ErrFindUnsolvedProblems):
+			http.Error(w, "Could not find unsolved problems", http.StatusInternalServerError)
+			log.Printf("Error in recommend request: %v", err)
+		case errors.Is(err, recommender.ErrNoUnsolvedProblems):
+			http.Error(w, "Failure finding unsolved problems", http.StatusInternalServerError)
+			log.Println("Recommend request failed due to inability to find unsolved problems")
+		default:
+			http.Error(w, "Failure recommending problems", http.StatusInternalServerError)
+			log.Printf("Error recommending %d problems: %v\n", data.Count, err)
 		}
-
-		http.Error(w, "Could not find unsolved problems", http.StatusInternalServerError)
-		log.Printf("Error in recommend request: %v", err)
-		return
-	}
-
-	if len(unsolved) == 0 {
-		http.Error(w, "Failure finding unsolved problems", http.StatusInternalServerError)
-		log.Println("Recommend request failed due to inability to find unsolved problems")
-		return
-	}
-
-	// Collect all already solved problems into a set.
-	allSolvedProbs := make([]*codeforces.Problem, len(data.AcceptedSubs))
-	for i := range data.AcceptedSubs {
-		allSolvedProbs[i] = &data.AcceptedSubs[i].Problem
-	}
-	solvedHashes, err := h.rec.GetSolvedProblemHashes(ctx, allSolvedProbs)
-	if err != nil {
-		http.Error(w, "Failure hashing solved problems", http.StatusInternalServerError)
-		log.Printf("Error hashing solved problems: %v\n", err)
-		return
-	}
-
-	disallowedProbs := make(map[int64]struct{})
-	for _, hash := range solvedHashes {
-		disallowedProbs[hash] = struct{}{}
-	}
-
-	recs, err := h.rec.Recommend(ctx, unsolved, disallowedProbs, data.Count, data.MinRating, data.MaxRating)
-	if err != nil {
-		http.Error(w, "Failure recommending problems", http.StatusInternalServerError)
-		log.Printf("Error recommending %d problems: %v\n", data.Count, err)
 		return
 	}
 
