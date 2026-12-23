@@ -1,7 +1,10 @@
-import { SolvedTags, SolvedRatings, RatingHistory, hideLoader, showLoader, getRatingColor } from "./charts.js";
-import { getPercentile, getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
+import { SolvedTags, SolvedRatings, RatingHistory, } from "./charts.js";
+import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
 import { showError, toggleContentVisibility } from "./error.js"
 import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
+import { user } from "./user.svelte.js";
+import { mount } from "svelte";
+import UserInfoCard from "./components/UserInfoCard.svelte";
 
 const toggleOtherTags = document.getElementById("toggle-other-tags");
 const toggle800Probs = document.getElementById("toggle-800-rating");
@@ -9,7 +12,9 @@ export const solvedTags = new SolvedTags(toggleOtherTags);
 export const solvedRatings = new SolvedRatings(toggle800Probs);
 export const ratingHistory = new RatingHistory();
 
-const userDetailsEl = document.getElementById("user-details");
+const userInfoRoot = document.getElementById("user-info-root");
+mount(UserInfoCard, { target: userInfoRoot });
+
 const solvedTagsEl = document.getElementById("solved-tags");
 const solvedRatingsEl = document.getElementById("solved-ratings");
 const ratingHistoryEl = document.getElementById("rating-history");
@@ -43,7 +48,7 @@ export async function updateAnalytics(handle, signal) {
 
 	ratingHistory.loading = true;
 	ratingHistory.updateChart();
-	showLoader(userDetailsEl);
+	user.loading = true;
 
 	markProblemsStale();
 
@@ -59,13 +64,14 @@ export async function updateAnalytics(handle, signal) {
 	});
 
 	const userInfoTask = getUserInfo(handle, signal).then(info => {
-		handleUserInfo(info, signal);
-		toggleContentVisibility(userDetailsEl, true);
+		user.info = info;
+		user.loading = false;
+
+		handleUserInfo(info);
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
-		toggleContentVisibility(userDetailsEl, false);
-		showError(err, userDetailsEl);
-
+		user.error = err;
+		user.loading = false;
 		throw err;
 	});
 
@@ -154,52 +160,17 @@ function handleRatingHistory(handle, ratings, signal) {
 	});
 }
 
-function handleUserInfo(userInfo, signal) {
-	const rating = document.getElementById("user-rating");
-	const peakRating = document.getElementById("user-peak-rating");
-	const percentileElem = document.getElementById("user-percentile");
-	if (userInfo.rating != undefined) {
-		getPercentile(userInfo.rating, signal).then(percentile => {
-			percentileElem.textContent = `${(percentile * 100).toFixed(2)}%`;
-		}).catch(err => {
-			if (err.name === "AbortError") return;
-			showError(err, userDetailsEl);
-		});
-		percentileElem.classList.add("glow-text", "weight-600");
-
-		rating.textContent = userInfo.rating;
-		rating.style.setProperty("--text-color", getRatingColor(userInfo.rating));
-		rating.classList.add("glow-color", "weight-450");
-
-		peakRating.textContent = userInfo.maxRating;
-		peakRating.style.setProperty("--text-color", getRatingColor(userInfo.maxRating));
-		peakRating.classList.add("glow-color", "weight-450");
-
-		// Update rating range for recommended problems
+function handleUserInfo(userInfo) {
+	if (userInfo.rating === undefined) {
+		// Recommend low rated problems for user without rating.
+		setMinRating(800);
+		setMaxRating(1100);
+	} else {
 		const maxRatingDiff = 150;
 		const maxRating = Math.max(1100, userInfo.rating + maxRatingDiff); // Recommend at least [800, 1100]
 		setMinRating(userInfo.rating - maxRatingDiff);
 		setMaxRating(maxRating);
-	} else {
-		percentileElem.textContent = "-";
-		percentileElem.classList.remove("glow-text", "weight-600");
-
-		rating.textContent = "-";
-		rating.classList.remove("glow-color", "weight-450");
-
-		peakRating.textContent = "-";
-		peakRating.classList.remove("glow-color", "weight-450");
-
-		// Recommend low rated problems for user without rating.
-		setMinRating(800);
-		setMaxRating(1100);
 	}
-
-	hideLoader(userDetailsEl);
-	document.getElementById("user-title-photo").src = userInfo.titlePhoto;
-	document.getElementById("username").textContent = userInfo.handle;
-	document.getElementById("username").href = "https://codeforces.com/profile/" + userInfo.handle;
-	document.getElementById("user-country").textContent = userInfo.country || "-";
 
 }
 

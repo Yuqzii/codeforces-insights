@@ -41,50 +41,6 @@
 	flex-direction: column;
 }
 
-#user-details .analytics-content {
-	flex-direction: row;
-	justify-content: space-between;
-}
-
-#user-stats {
-	width: 15em;
-}
-
-#username {
-	font-size: 1.4em;
-	margin-top: 0;
-	font-family: "Inconsolata", Courier, monospace;
-	color: var(--fg);
-}
-
-#user-stats ul {
-	margin: 0;
-	margin-top: 20px;
-	padding-left: 0px;
-	list-style: disc inside;
-}
-
-#user-stats li {
-	margin-bottom: 0.25em;
-}
-
-#user-title-photo {
-	border-radius: 3.5%;
-	width: 100%;
-	height: auto;
-	display: block;
-}
-
-/* Frame of the profile picture (parent div) */
-div:has(> #user-title-photo) {
-	width: fit-content;
-	min-width: 0;
-	height: fit-content;
-	flex: 1 1 0;
-	padding: 2%;
-	border-radius: 5%;
-}
-
 @media (max-width: 1200px) {
 	.analytics-grid {
 		grid-template-columns: 1fr 1fr;
@@ -105,9 +61,5 @@ div:has(> #user-title-photo) {
 			"solved-tags"
 			"solved-ratings"
 			"rating-history";
-	}
-
-	#user-details .analytics-content {
-		font-size: 1.25rem;
 	}
 }
