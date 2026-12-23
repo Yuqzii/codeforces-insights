@@ -50,7 +50,7 @@ func main() {
 	flag.Parse()
 
 	if *fetchContests {
-		_, err := f.RunContests(context.Background(), fetcher.ContestRunOptions{
+		res, err := f.RunContests(context.Background(), fetcher.ContestRunOptions{
 			MaxContestAge:     *maxContestsAge,
 			MaxContestUpdates: *maxContestUpdates,
 			ContestID:         *contestIDToFetch,
@@ -59,6 +59,7 @@ func main() {
 		if err != nil {
 			os.Exit(1)
 		}
+		log.Printf("Fetched %d/%d contests", res.Total-res.Failed, res.Total)
 	}
 
 	if *fetchProblems {

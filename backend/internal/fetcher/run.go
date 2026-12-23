@@ -73,6 +73,5 @@ func (f *fetcher) RunContests(ctx context.Context, opts ContestRunOptions) (Cont
 		curFail = 0
 	}
 
-	log.Printf("Fetched %d/%d contests", result.Total-result.Failed, result.Total)
 	return result, nil
 }
