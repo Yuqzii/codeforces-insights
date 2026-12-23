@@ -1,5 +1,6 @@
 <script>
 	import Chart from "./Chart.svelte";
+	import Error from "./Error.svelte";
 	import {
 		solvedStats,
 		chartColors,
@@ -58,10 +59,7 @@
 
 <div class="card depth-2" style="grid-area: solved-ratings">
 	{#if solvedStats.error}
-		<div class="error-container">
-			<h4>Error</h4>
-			<p>{solvedStats.error}</p>
-		</div>
+		<Error error={solvedStats.error} />
 	{:else}
 		<header class="analytics-header">
 			<h3>Rating distribution of solved problems</h3>

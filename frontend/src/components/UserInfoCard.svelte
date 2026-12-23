@@ -2,6 +2,7 @@
 	import { getPercentile } from "../api";
 	import { getRatingColor } from "../charts";
 	import { user } from "../user.svelte.js";
+	import Error from "./Error.svelte";
 
 	const profileURL = "https://codeforces.com/profile/";
 </script>
@@ -11,10 +12,7 @@
 		<h3>User Info</h3>
 	</header>
 	{#if user.error}
-		<div class="error-container">
-			<h4>Error</h4>
-			<p>{user.error}</p>
-		</div>
+		<Error error={user.error} />
 	{:else}
 		<div class="analytics-content">
 			{#if user.info}

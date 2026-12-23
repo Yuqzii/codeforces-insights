@@ -9,7 +9,6 @@
 @import "footer.css";
 @import "fade-in.css";
 @import "problems.css";
-@import "error.css";
 
 :root {
 	--transition-duration: 150ms;
