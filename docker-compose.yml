@@ -67,12 +67,9 @@ services:
     profiles: [frontend]
     build: ./frontend
     volumes:
-      - ./frontend/public:/app/public:ro,Z
       - ./frontend/src:/app/src:ro,Z
-    command: sh -c "npm run dev & npm run serve"
     ports:
-      - "3000:3000" # Browsersync site, not meant to be used
-      - "3001:3001" # Browsersync UI
+      - "3000:3000" # Vite dev server, not meant to be used
 
   nginx:
     profiles: [frontend]

@@ -2,7 +2,7 @@ import { getRecommendedProblems } from "./api";
 import { getRatingColor } from "./charts";
 import { observeAndAnimate } from "./entrance-anim";
 import { showError } from "./error";
-import problemHTML from "./templates/problem.html";
+import problemHTML from "./templates/problem.html?raw";
 
 const PROBLEM_COUNT = 6;
 const CONTEST_LOOKBACK = 5;

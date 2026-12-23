@@ -49,14 +49,14 @@ To keep things fast and lean, also can't go wrong with the basics.
 
 ### Deployment
 ![Docker](https://img.shields.io/badge/docker-%230db7ed.svg?style=for-the-badge&logo=docker&logoColor=white)
-![Esbuild](https://img.shields.io/badge/esbuild-%23FFCF00.svg?style=for-the-badge&logo=esbuild&logoColor=black)
+![Vite](https://img.shields.io/badge/vite-%23646CFF.svg?style=for-the-badge&logo=vite&logoColor=white)
 ![Cloudflare](https://img.shields.io/badge/Cloudflare-F38020?style=for-the-badge&logo=Cloudflare&logoColor=white)
 
 Docker is (very surprisingly) used for containerization and deploying the backend.
 The different images should be listed under "packages" on GitHub and are automatically updated when the main branch is pushed to.
 Chose Docker due to its simplicity when deploying, and Kubernetes would likely be overkill for this project.
 
-esbuild is used for bundling and minimization. Chosen due to its speed.
+Vite is used for the dev server, bundling, and minimization.
 
 The frontend is hosted on Cloudflare Pages, which also automatically redeploys on pushes to main.
 
@@ -97,8 +97,7 @@ and to stop them:
 make stop
 ```
 It is intended to visit the site locally through Nginx on port 443, for HTTP/2 with support for request cancellation.\
-Hot reload is also automatically configured with esbuild to watch for changes and rebuild the frontend,
-while Browsersync automatically reloads the page.
+Hot reload is also automatically configured with Vite, which watches for changes and updates the page.
 
 > [!NOTE]
 > The Nginx container uses self-signed SSL certificates which will likely cause your browser to warn you about entering the site.\
