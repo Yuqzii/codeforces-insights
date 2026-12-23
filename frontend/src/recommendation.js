@@ -1,15 +1,14 @@
 import { getRecommendedProblems } from "./api";
 import { getRatingColor } from "./charts";
-import { observeAndAnimate } from "./entrance-anim";
 import { showError } from "./error";
-import problemHTML from "./templates/problem.html?raw";
+import { mount, unmount } from "svelte";
+import ProblemContainer from "./components/ProblemContainer.svelte";
 
 const PROBLEM_COUNT = 6;
 const CONTEST_LOOKBACK = 5;
 let solvedSubs;
 
-const problemTemplate = loadProblemTemplate();
-export const problemContainer = document.getElementById("problem-container");
+export const problemContainerRoot = document.getElementById("problem-container-root");
 
 // Rating slider update logic
 const MIN_RATING = 800;
@@ -17,10 +16,12 @@ const rangeSlider = document.getElementById("range-slider");
 const rangeInputs = document.querySelectorAll(".range-input input");
 const rangeTexts = document.querySelectorAll("#rating-range>input");
 
-const STALE_OPACITY = 0.3;
+const STALE_OPACITY = 0.2;
 const INPUT_WAIT = 300; // Time in ms.
 let inputTimer;
 let controller = new AbortController();
+
+let problemContainer;
 
 updateRatingRange(false, rangeInputs[0].value, rangeInputs[1].value);
 
@@ -63,22 +64,18 @@ export function recommendProblems(solved) {
 
 	const ratingRange = getSelectedRatingRange();
 	getRecommendedProblems(PROBLEM_COUNT, ratingRange, CONTEST_LOOKBACK, solved, controller.signal).then(problems => {
-		const elements = new Array();
-
 		const scrollY = window.scrollY;
 		clearProblemContainer();
 
-		problems.forEach(resp => {
-			const element = displayProblem(resp.problem);
-			elements.push(element);
-		});
+		// Extract only the problem field, originally has both score and problem.
+		problems = problems.map(p => p.problem);
 
-		observeAndAnimate(elements);
+		problemContainer = mount(ProblemContainer, { target: problemContainerRoot, props: { problems: problems } });
 
 		window.scrollTo({ top: scrollY, behavior: "instant" });
 	}).catch(err => {
 		if (err.name === "AbortError") return;
-		showError(err, problemContainer);
+		showError(err, problemContainerRoot);
 	});
 }
 
@@ -86,9 +83,12 @@ export function setRatingRange(min, max) {
 	updateRatingRange(false, min - MIN_RATING, max - MIN_RATING);
 }
 
+export function markProblemsStale() {
+	setProblemOpacity(STALE_OPACITY);
+}
+
 export function clearProblemContainer() {
-	while (problemContainer.firstChild)
-		problemContainer.removeChild(problemContainer.lastChild);
+	unmount(problemContainer);
 }
 
 function updateRatingRange(isMin, rangeMin, rangeMax) {
@@ -125,46 +125,9 @@ function clampRating(rating) {
 	return rating;
 }
 
-// @param problemData Object with the name, constestId, index, rating, and tags properties.
-function displayProblem(problem) {
-	const problemClone = document.importNode(problemTemplate.content, true);
-	const problemElem = problemClone.firstElementChild;
-
-	problem.id = problem.contestId + problem.index;
-
-	// Update data values.
-	Object.keys(problem).forEach(key => {
-		const elem = problemClone.querySelector(`[data-field="${key}"]`);
-		if (elem)
-			elem.textContent = problem[key];
-	});
-
-	// Update rating color.
-	const ratingElem = problemClone.querySelector(`[data-field="rating"`);
-	const ratingColor = getRatingColor(problem.rating)
-	ratingElem.style.setProperty("--text-color", ratingColor);
-
-	// Add tags to the tags container.
-	const tagsContainer = problemClone.querySelector(`[data-container="tags"]`);
-	problem.tags.forEach(tag => {
-		const elem = document.createElement("span");
-		elem.className = "problem-tag";
-		elem.textContent = tag;
-		tagsContainer.appendChild(elem);
-	});
-
-	// Set anchor URL.
-	const cfProblemsetURL = "https://codeforces.com/problemset/problem/";
-	const anchorElem = problemClone.querySelector(`[data-link="problem-link"]`);
-	anchorElem.href = cfProblemsetURL + problem.contestId + "/" + problem.index;
-
-	problemContainer.appendChild(problemClone);
-	return problemElem;
-}
-
 function setProblemOpacity(opacity) {
-	for (let i = 0; i < problemContainer.children.length; i++) {
-		const child = problemContainer.children[i];
+	for (let i = 0; i < problemContainerRoot.children.length; i++) {
+		const child = problemContainerRoot.children[i];
 		child.style.opacity = opacity;
 	}
 }
@@ -174,11 +137,4 @@ function getSelectedRatingRange() {
 		min: parseInt(rangeInputs[0].value) + MIN_RATING,
 		max: parseInt(rangeInputs[1].value) + MIN_RATING,
 	};
-}
-
-function loadProblemTemplate() {
-	const parser = new DOMParser();
-	const doc = parser.parseFromString(problemHTML, "text/html");
-	const template = doc.getElementById("problem-template");
-	return template;
 }

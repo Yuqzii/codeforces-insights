@@ -1,6 +1,6 @@
 import { SolvedTags, SolvedRatings, RatingHistory, hideLoader, showLoader, getRatingColor } from "./charts.js";
 import { getPercentile, getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { clearProblemContainer, problemContainer, recommendProblems, setRatingRange } from "./recommendation.js";
+import { clearProblemContainer, markProblemsStale, problemContainerRoot, recommendProblems, setRatingRange } from "./recommendation.js";
 import { showError, toggleContentVisibility } from "./error.js"
 
 const toggleOtherTags = document.getElementById("toggle-other-tags");
@@ -45,7 +45,7 @@ export async function updateAnalytics(handle, signal) {
 	ratingHistory.updateChart();
 	showLoader(userDetailsEl);
 
-	clearProblemContainer();
+	markProblemsStale();
 
 	// Prevent displaying stale data.
 	ratingHistory.updatePerfomanceData([]);
@@ -101,7 +101,7 @@ export async function updateAnalytics(handle, signal) {
 	}).catch(err => {
 		if (err.name === "AbortError") return;
 		clearProblemContainer();
-		showError(err, problemContainer);
+		showError(err, problemContainerRoot);
 	});
 }
 
