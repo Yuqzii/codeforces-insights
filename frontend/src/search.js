@@ -1,5 +1,4 @@
 import { updateAnalytics } from "./analytics";
-import { main, showMain } from "./main";
 
 const form = document.getElementById("user-form");
 const heroInput = document.getElementById("handle-input");
@@ -22,7 +21,7 @@ observer.observe(heroInput);
 
 let controller = new AbortController();
 
-export function listenForSearch() {
+export function listenForSearch(onReveal) {
 	form.addEventListener("submit", e => {
 		e.preventDefault();
 
@@ -31,10 +30,7 @@ export function listenForSearch() {
 
 		navInput.value = handle;
 
-		showMain()
-		main.scrollIntoView({
-			behavior: "smooth"
-		});
+		onReveal();
 
 		updateHandleInURL(handle);
 		analyzeUser(handle);
@@ -56,10 +52,7 @@ export function listenForSearch() {
 	if (!handle) return;
 
 	setSearchValues(handle);
-	showMain();
-	main.scrollIntoView({
-		behavior: "smooth"
-	});
+	onReveal();
 	analyzeUser(handle);
 }
 
