@@ -2,9 +2,7 @@ package main
 
 import (
 	"context"
-	"errors"
 	"flag"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -52,69 +50,16 @@ func main() {
 	flag.Parse()
 
 	if *fetchContests {
-		log.Println("Finding unfetched contests")
-		contests, err := f.FindContestsToUpdate(context.Background(), *maxContestsAge)
+		res, err := f.RunContests(context.Background(), fetcher.ContestRunOptions{
+			MaxContestAge:     *maxContestsAge,
+			MaxContestUpdates: *maxContestUpdates,
+			ContestID:         *contestIDToFetch,
+			RetryCount:        *retryCount,
+		})
 		if err != nil {
-			log.Fatalf("Failed to find contests to update: %v\n", err)
+			os.Exit(1)
 		}
-
-		if *maxContestUpdates != -1 && *maxContestUpdates < len(contests) {
-			// Limit updates to maxContestUpdates.
-			contests = contests[:*maxContestUpdates]
-		}
-
-		if *contestIDToFetch != -1 {
-			contest, err := f.FindSpecificContest(context.Background(), *contestIDToFetch)
-			if err != nil {
-				log.Fatalf("Failed to find contest %d: %v", *contestIDToFetch, err)
-			}
-
-			contests = contests[:0]
-			contests = append(contests, &contest)
-		}
-
-		log.Printf("Starting fetching for %d contests\n", len(contests))
-		failCnt := 0
-
-		i := 0
-		curFail := 0
-		for i < len(contests) {
-			err := f.FetchContest(context.Background(), contests[i])
-			shouldContinue := true
-			if err != nil {
-				if errors.Is(err, codeforces.ErrRatingChangesUnavailable) {
-					// Usually means contest was unrated, we can ignore this.
-				} else if errors.Is(err, codeforces.ErrCFServerProblem) {
-					curFail++
-					if curFail <= *retryCount {
-						// Try fetching current contest again.
-						shouldContinue = false
-						log.Printf("Fetching contest %d failed, retrying: %v\n", contests[i].ID, err)
-					} else {
-						failCnt++
-						log.Printf("Fetching contest %d exceeded retry limit (%d): %v\n",
-							contests[i].ID, *retryCount, err)
-					}
-				} else if errors.Is(err, fetcher.ErrNoStandings) {
-					log.Printf("Fetched contest %d (%d/%d), but standings were not available\n",
-						contests[i].ID, i+1, len(contests),
-					)
-				} else {
-					failCnt++
-					log.Printf("Failed to fetch contest %d: %v\n", contests[i].ID, err)
-				}
-			} else {
-				log.Printf("Successfully fetched contest %d (%d/%d)\n", contests[i].ID, i+1, len(contests))
-			}
-
-			if shouldContinue {
-				i++
-				curFail = 0
-			}
-		}
-
-		outputStr := fmt.Sprintf("Fetched %d/%d contests", len(contests)-failCnt, len(contests))
-		log.Println(outputStr)
+		log.Printf("Fetched %d/%d contests", res.Total-res.Failed, res.Total)
 	}
 
 	if *fetchProblems {
