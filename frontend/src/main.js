@@ -2,10 +2,14 @@ import { solvedTags, solvedRatings, ratingHistory } from "./analytics.js";
 import { getColors } from "./charts.js";
 import { observeAndAnimate } from "./entrance-anim.js";
 import { listenForSearch } from "./search.js";
+import { mount } from "svelte";
+import Footer from "./components/Footer.svelte";
 
 const root = document.documentElement;
 const main = document.querySelector("main");
-const footer = document.querySelector("footer");
+
+const footerRoot = document.getElementById("footer-root");
+mount(Footer, { target: footerRoot });
 
 const dots = document.getElementById("grid-dots");
 const lines = document.getElementById("grid-lines");
@@ -73,6 +77,6 @@ function updateCursorCSS() {
 function showMain() {
 	// Make initially hidden content appear and give them their CSS defined style.
 	main.removeAttribute("style");
-	footer.removeAttribute("style");
+	footerRoot.removeAttribute("style");
 	nav.removeAttribute("style");
 }
