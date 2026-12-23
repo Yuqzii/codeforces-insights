@@ -3,10 +3,11 @@ import globals from "globals";
 import css from "@eslint/css";
 import html from "@html-eslint/eslint-plugin";
 import { defineConfig } from "eslint/config";
+import svelte from "eslint-plugin-svelte";
 
 export default defineConfig([
 	{
-		files: ["**/*.{js,mjs,cjs}"],
+		files: ["**/*.{js,mjs,cjs,svelte}"],
 		plugins: { js },
 		extends: ["js/recommended"],
 		languageOptions: {
@@ -16,6 +17,10 @@ export default defineConfig([
 				Chart: "readonly",
 			}
 		}
+	},
+	{
+		files: ["**/*.svelte", "**/*.svelte.js"],
+		extends: [svelte.configs.recommended],
 	},
 	{
 		files: ["**/*.css"],
