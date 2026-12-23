@@ -75,7 +75,7 @@ func (db *db) GetProblemsFromContestsTx(ctx context.Context, q Querier, ids []in
 			FROM contests
 			WHERE contest_id = ANY($1)
 		)
-		SELECT
+		SELECT DISTINCT
 			p.name,
 			p.index,
 			COALESCE(p.rating, 0) AS rating,
@@ -207,29 +207,30 @@ type probWithDiv struct {
 func correctProblemIndices(probsDiv []probWithDiv, probs map[int][]ContestProblem) (
 	[]probWithDiv, map[int][]ContestProblem, error) {
 
-	var increment uint8 = 0
-	contestIDs := make(map[int]struct{})
+	increments := make(map[int]uint8)
 
 	for i, p := range probsDiv {
 		problem := p.Problem
 		problem.Index = strings.TrimSpace(problem.Index)
-		index, err := shiftIndex(problem.Index, increment)
-		if err != nil {
-			return nil, nil, err
-		}
 
-		if i < len(probsDiv)-1 && probsDiv[i+1].Div < p.Div {
-			// Next problem is from a new contest, update increment.
-			increment = index[0] - 'A' + 1
-			if increment >= 26 {
-				return nil, nil, ErrTooManyProblems
+		if _, ok := increments[p.ContestID]; !ok {
+			increments[p.ContestID] = 0
+		}
+		nextDivision := i < len(probsDiv)-1 && probsDiv[i+1].Div < p.Div
+		for id, increment := range increments {
+			index, err := shiftIndex(problem.Index, increment)
+			if err != nil {
+				return nil, nil, err
 			}
-		}
-
-		contestIDs[p.ContestID] = struct{}{}
-		// Add problem to all contests it was part of.
-		for id := range contestIDs {
 			probs[id] = append(probs[id], ContestProblem{ContestIndex: index, Problem: problem})
+
+			if nextDivision {
+				nextIncrement := index[0] - 'A' + 1
+				if nextIncrement >= 26 {
+					return nil, nil, ErrTooManyProblems
+				}
+				increments[id] = nextIncrement
+			}
 		}
 	}
 
