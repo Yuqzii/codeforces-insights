@@ -4,7 +4,7 @@
 	const { problems, stale = false } = $props();
 </script>
 
-<div id="problem-container" class:stale>
+<div class="problem-container" class:stale>
 	{#each problems as problem (`${problem.contestId}${problem.index}`)}
 		<ProblemCard {problem} />
 	{/each}

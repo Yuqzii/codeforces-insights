@@ -1,13 +1,20 @@
 import { observeAndAnimate } from "./entrance-anim.js";
-import { listenForSearch } from "./search.js";
+import { listenForSearch, searchUser } from "./search.js";
 import { mount } from "svelte";
 import { getColors } from "./chart-state.svelte.js";
 import Footer from "./components/Footer.svelte";
+import Hero from "./components/Hero.svelte";
 import AnalyticsSection from "./components/AnalyticsSection.svelte";
 import PracticeSection from "./components/PracticeSection.svelte";
 
 const root = document.documentElement;
 const main = document.querySelector("main");
+
+const heroRoot = document.getElementById("hero-root");
+mount(Hero, {
+	target: heroRoot,
+	props: { onSearch: handle => searchUser(handle, revealMain) },
+});
 
 const footerRoot = document.getElementById("footer-root");
 mount(Footer, { target: footerRoot });
@@ -18,15 +25,9 @@ mount(AnalyticsSection, { target: analyticsRoot });
 const practiceRoot = document.getElementById("practice-root");
 mount(PracticeSection, { target: practiceRoot });
 
-const dots = document.getElementById("grid-dots");
-const lines = document.getElementById("grid-lines");
-
 const navbar = document.getElementById("nav-bar");
 const nav = document.querySelector("#nav-bar nav");
 const themeSelect = document.getElementById("theme-select");
-
-let cursorX = window.innerWidth / 2;
-let cursorY = window.innerHeight / 2;
 
 document.addEventListener("DOMContentLoaded", () => {
 	const savedTheme = localStorage.getItem("theme") || "theme-catppuccin";
@@ -38,21 +39,11 @@ document.addEventListener("DOMContentLoaded", () => {
 		setTheme(theme);
 	});
 
-	listenForSearch(() => {
-		showMain();
-		main.scrollIntoView({ behavior: "smooth" });
-	});
+	listenForSearch(revealMain);
 
 	const analyticsCards = document.querySelectorAll(".card");
 	observeAndAnimate(analyticsCards);
 });
-
-window.addEventListener("mousemove", e => {
-	cursorX = e.clientX;
-	cursorY = e.clientY;
-});
-
-requestAnimationFrame(updateCursorCSS);
 
 window.addEventListener("scroll", () => {
 	if (window.scrollY > 50)
@@ -69,18 +60,11 @@ function setTheme(theme) {
 	getColors(); // Update chart colors
 }
 
-function updateCursorCSS() {
-	dots.style.maskPosition =
-		`${cursorX - window.innerWidth / 2}px ${cursorY - window.innerHeight / 2}px, 0 0`;
-	lines.style.maskPosition =
-		`${cursorX - window.innerWidth / 2}px ${cursorY - window.innerHeight / 2}px`;
-
-	requestAnimationFrame(updateCursorCSS);
-}
-
-function showMain() {
+function revealMain() {
 	// Make initially hidden content appear and give them their CSS defined style.
 	main.removeAttribute("style");
 	footerRoot.removeAttribute("style");
 	nav.removeAttribute("style");
+
+	main.scrollIntoView({ behavior: "smooth" });
 }
