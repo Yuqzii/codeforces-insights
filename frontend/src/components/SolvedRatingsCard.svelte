@@ -11,13 +11,18 @@
 
 	const data = $derived.by(() => {
 		const counts = {};
+		solvedStats.data.forEach((sub) => {
+			if (sub.problem.rating !== undefined) {
+				counts[sub.problem.rating] =
+					(counts[sub.problem.rating] || 0) + 1;
+			}
+		});
 
 		let prev = 700;
-		Object.entries(solvedStats.data.ratings).forEach(([ratingStr, cnt]) => {
+		Object.entries(counts).forEach(([ratingStr]) => {
 			const rating = Number(ratingStr);
 
 			for (let i = prev + 100; i < rating; i += 100) counts[i] = 0;
-			counts[rating] = cnt;
 			prev = rating;
 		});
 
@@ -66,7 +71,9 @@
 			<button
 				class="depth-1 depth1-interactive"
 				type="button"
-				onclick={(show800 = !show800)}
+				onclick={() => {
+					show800 = !show800;
+				}}
 			>
 				{#if show800}
 					Hide 800 Rating

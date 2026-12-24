@@ -1,4 +1,4 @@
-import { SolvedTags, RatingHistory, } from "./charts.js";
+import { RatingHistory, } from "./charts.js";
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
 import { showError, toggleContentVisibility } from "./error.js"
 import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
@@ -7,9 +7,8 @@ import { user } from "./user.svelte.js";
 import { mount } from "svelte";
 import UserInfoCard from "./components/UserInfoCard.svelte";
 import SolvedRatingsCard from "./components/SolvedRatingsCard.svelte";
+import SolvedTagsCard from "./components/SolvedTagsCard.svelte";
 
-const toggleOtherTags = document.getElementById("toggle-other-tags");
-export const solvedTags = new SolvedTags(toggleOtherTags);
 export const ratingHistory = new RatingHistory();
 
 const userInfoRoot = document.getElementById("user-info-root");
@@ -18,28 +17,19 @@ mount(UserInfoCard, { target: userInfoRoot });
 const solvedRatingsRoot = document.getElementById("solved-ratings-root");
 mount(SolvedRatingsCard, { target: solvedRatingsRoot });
 
-const solvedTagsEl = document.getElementById("solved-tags");
+const solvedTagsRoot = document.getElementById("solved-tags-root");
+mount(SolvedTagsCard, { target: solvedTagsRoot });
+
 const ratingHistoryEl = document.getElementById("rating-history");
 
 document.addEventListener("DOMContentLoaded", () => {
-	solvedTags.updateChart();
 	ratingHistory.updateChart();
-
-	toggleOtherTags.addEventListener("click", () => {
-		solvedTags.toggleOther();
-	});
 });
 
 export async function updateAnalytics(handle, signal) {
-	// Set charts to loading
-	solvedTags.loading = true;
-	toggleOtherTags.style.display = "none";
-	solvedTags.updateChart();
-
 	user.start();
 	solvedStats.start();
 
-	toggleContentVisibility(solvedTagsEl, true);
 	toggleContentVisibility(ratingHistoryEl, true);
 
 	ratingHistory.loading = true;
@@ -75,8 +65,6 @@ export async function updateAnalytics(handle, signal) {
 		return solved;
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
-		toggleContentVisibility(solvedTagsEl, false);
-		showError(err, solvedTagsEl);
 
 		solvedStats.fail(err);
 
@@ -109,26 +97,15 @@ function handleSolved(solved) {
 		return a.creationTimeSeconds - b.creationTimeSeconds;
 	});
 
-	// Get count of each tag and rating
-	const tagCnt = {}, ratingCnt = {};
+	solvedStats.succeed(solved);
+
 	const solvedTime = new Array();
 	solved.forEach(sub => {
-		sub.problem.tags.forEach(tag => {
-			tagCnt[tag] = (tagCnt[tag] || 0) + 1;
-		});
-
 		if (sub.problem.rating != undefined) {
-			ratingCnt[sub.problem.rating] = (ratingCnt[sub.problem.rating] || 0) + 1;
 			solvedTime.push({ timestamp: sub.creationTimeSeconds, rating: sub.problem.rating });
 		}
 	});
 
-	const sortedTagCnt = Object.entries(tagCnt)
-		.sort((a, b) => b[1] - a[1]);
-
-	solvedStats.succeed({ ratings: ratingCnt });
-
-	updateTags(sortedTagCnt);
 	updateSolvedRatingsTime(solvedTime);
 }
 
@@ -185,13 +162,6 @@ function filterSolved(submissions) {
 		}
 	});
 	return uniqueSolved;
-}
-
-function updateTags(tagCnts) {
-	solvedTags.updateData(tagCnts);
-	solvedTags.loading = false;
-	toggleOtherTags.style.display = "inline";
-	solvedTags.updateChart();
 }
 
 function updateRatingChanges(ratingChanges) {
