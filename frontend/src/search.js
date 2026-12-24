@@ -1,14 +1,9 @@
 import { updateAnalytics } from "./analytics.js";
 import { search } from "./search-state.svelte.js";
 
-const navInput = document.getElementById("handle-input-nav");
-navInput.style.display = "block";
-
 let controller = new AbortController();
 
-export function listenForSearch(onReveal) {
-	navInput.addEventListener("change", () => searchUser(navInput.value));
-
+export function searchFromURL(onReveal) {
 	const handle = new URLSearchParams(window.location.search).get("handle");
 	if (handle) searchUser(handle, onReveal);
 }
@@ -18,7 +13,6 @@ export function searchUser(input, onReveal) {
 	if (!handle) return;
 
 	search.handle = handle;
-	navInput.value = handle;
 
 	onReveal?.();
 
@@ -30,7 +24,7 @@ export function searchUser(input, onReveal) {
 export function toggleNavInput(heroInput) {
 	const observer = new IntersectionObserver(entries => {
 		entries.forEach(entry => {
-			navInput.classList.toggle("hidden", entry.isIntersecting);
+			search.navInputHidden = entry.isIntersecting;
 		});
 	}, {
 		threshold: 0.9

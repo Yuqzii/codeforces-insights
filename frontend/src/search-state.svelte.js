@@ -1,1 +1,5 @@
-export const search = $state({ handle: "" }); // Text in the hero input.
+export const search = $state({
+	handle: "",
+	navInputHidden: true,
+	revealed: false,
+});
