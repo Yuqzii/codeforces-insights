@@ -39,6 +39,7 @@
 	<label for="min-rating">Min</label>
 	<input
 		type="number"
+		id="min-rating"
 		name="min-rating"
 		value={ratingRange.min}
 		class="depth-1 depth1-interactive glow-text"
@@ -53,6 +54,7 @@
 		<div class="range-input">
 			<input
 				type="range"
+				aria-label="Minimum rating"
 				min={MIN_RATING}
 				max={MAX_RATING}
 				bind:value={
@@ -61,6 +63,7 @@
 			/>
 			<input
 				type="range"
+				aria-label="Maximum rating"
 				min={MIN_RATING}
 				max={MAX_RATING}
 				bind:value={
@@ -71,6 +74,7 @@
 	</div>
 	<input
 		type="number"
+		id="max-rating"
 		name="max-rating"
 		value={ratingRange.max}
 		class="depth-1 depth1-interactive"
