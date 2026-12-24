@@ -27,6 +27,24 @@
 		margin-bottom: 3rem;
 	}
 
+	section :global(.analytics-header) {
+		display: flex;
+		justify-content: space-between;
+	}
+
+	section :global(.analytics-header h3) {
+		margin: 0;
+		font-size: 1.5rem;
+	}
+
+	section :global(.analytics-content) {
+		position: relative;
+		display: flex;
+		min-height: 0;
+		flex: 1;
+		flex-direction: column;
+	}
+
 	@media (max-width: 1200px) {
 		div {
 			grid-template-columns: 1fr 1fr;

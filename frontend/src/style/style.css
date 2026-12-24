@@ -2,15 +2,10 @@
 @import "text.css";
 @import "depth.css";
 @import "loader.css";
-@import "analytics.css";
-@import "footer.css";
 @import "fade-in.css";
-@import "problems.css";
 
 :root {
 	--transition-duration: 150ms;
-	--cursor-x: -100px;
-	--cursor-y: -100px;
 	--content-width: 85%;
 	--nav-font-size: clamp(1.05rem, 1.5vh, 1vw);
 	--nav-height: calc(var(--nav-font-size) * 4);
