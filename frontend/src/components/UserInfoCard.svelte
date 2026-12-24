@@ -1,6 +1,6 @@
 <script>
-	import { getPercentile } from "../api";
-	import { getRatingColor } from "../charts";
+	import { getPercentile } from "../api.js";
+	import { getRatingColor } from "../chart-state.svelte.js";
 	import { user } from "../user.svelte.js";
 	import Error from "./Error.svelte";
 

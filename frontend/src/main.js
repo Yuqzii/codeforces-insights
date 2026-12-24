@@ -1,7 +1,7 @@
-import { getColors } from "./charts.js";
 import { observeAndAnimate } from "./entrance-anim.js";
 import { listenForSearch } from "./search.js";
 import { mount } from "svelte";
+import { getColors } from "./chart-state.svelte.js";
 import Footer from "./components/Footer.svelte";
 
 const root = document.documentElement;

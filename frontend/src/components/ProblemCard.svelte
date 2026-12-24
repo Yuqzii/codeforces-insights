@@ -1,5 +1,5 @@
 <script>
-	import { getRatingColor } from "../charts.js";
+	import { getRatingColor } from "../chart-state.svelte.js";
 	import { observeAndAnimate } from "../entrance-anim.js";
 
 	const { problem } = $props();

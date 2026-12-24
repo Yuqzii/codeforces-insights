@@ -1,5 +1,5 @@
 <script>
-	import { getRatingColor } from "../charts";
+	import { getRatingColor } from "../chart-state.svelte.js";
 	import {
 		MIN_RATING,
 		MAX_RATING,
