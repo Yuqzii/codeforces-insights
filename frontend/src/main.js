@@ -3,12 +3,16 @@ import { listenForSearch } from "./search.js";
 import { mount } from "svelte";
 import { getColors } from "./chart-state.svelte.js";
 import Footer from "./components/Footer.svelte";
+import AnalyticsSection from "./components/AnalyticsSection.svelte";
 
 const root = document.documentElement;
 const main = document.querySelector("main");
 
 const footerRoot = document.getElementById("footer-root");
 mount(Footer, { target: footerRoot });
+
+const analyticsRoot = document.getElementById("analytics-root");
+mount(AnalyticsSection, { target: analyticsRoot });
 
 const dots = document.getElementById("grid-dots");
 const lines = document.getElementById("grid-lines");

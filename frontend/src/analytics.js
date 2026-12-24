@@ -3,23 +3,6 @@ import { showError } from "./error.js"
 import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
 import { solvedStats, ratingState, performanceState } from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
-import { mount } from "svelte";
-import UserInfoCard from "./components/UserInfoCard.svelte";
-import SolvedRatingsCard from "./components/SolvedRatingsCard.svelte";
-import SolvedTagsCard from "./components/SolvedTagsCard.svelte";
-import RatingHistoryCard from "./components/RatingHistoryCard.svelte";
-
-const userInfoRoot = document.getElementById("user-info-root");
-mount(UserInfoCard, { target: userInfoRoot });
-
-const solvedRatingsRoot = document.getElementById("solved-ratings-root");
-mount(SolvedRatingsCard, { target: solvedRatingsRoot });
-
-const solvedTagsRoot = document.getElementById("solved-tags-root");
-mount(SolvedTagsCard, { target: solvedTagsRoot });
-
-const ratingHistoryRoot = document.getElementById("rating-history-root");
-mount(RatingHistoryCard, { target: ratingHistoryRoot });
 
 export async function updateAnalytics(handle, signal) {
 	user.start();
