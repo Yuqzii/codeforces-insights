@@ -29,7 +29,7 @@
 		</span>
 	</header>
 	<div data-container="tags" class="problem-tags-container">
-		{#each problem.tags as tag}
+		{#each problem.tags as tag (tag)}
 			<span class="problem-tag">{tag}</span>
 		{/each}
 	</div>

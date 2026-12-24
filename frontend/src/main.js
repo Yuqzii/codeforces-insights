@@ -4,6 +4,7 @@ import { mount } from "svelte";
 import { getColors } from "./chart-state.svelte.js";
 import Footer from "./components/Footer.svelte";
 import AnalyticsSection from "./components/AnalyticsSection.svelte";
+import PracticeSection from "./components/PracticeSection.svelte";
 
 const root = document.documentElement;
 const main = document.querySelector("main");
@@ -13,6 +14,9 @@ mount(Footer, { target: footerRoot });
 
 const analyticsRoot = document.getElementById("analytics-root");
 mount(AnalyticsSection, { target: analyticsRoot });
+
+const practiceRoot = document.getElementById("practice-root");
+mount(PracticeSection, { target: practiceRoot });
 
 const dots = document.getElementById("grid-dots");
 const lines = document.getElementById("grid-lines");

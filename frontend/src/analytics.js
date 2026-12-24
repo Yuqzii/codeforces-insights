@@ -1,6 +1,6 @@
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { showError } from "./error.js"
-import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
+import { problemState, recommendProblems, startProblems } from "./problems.svelte.js";
+import { setMinRating, setMaxRating } from "./rating-range.svelte.js";
 import { solvedStats, ratingState, performanceState } from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
 
@@ -9,14 +9,7 @@ export async function updateAnalytics(handle, signal) {
 	solvedStats.start();
 	ratingState.start();
 	performanceState.reset();
-
-	markProblemsStale();
-
-	// Remove all previous error messages.
-	const errorElems = document.querySelectorAll(".error-container");
-	errorElems.forEach(el => {
-		el.remove();
-	});
+	startProblems();
 
 	const userInfoTask = getUserInfo(handle, signal).then(info => {
 		user.succeed(info);
@@ -53,8 +46,8 @@ export async function updateAnalytics(handle, signal) {
 		recommendProblems(solved);
 	}).catch(err => {
 		if (err.name === "AbortError") return;
-		clearProblemContainer();
-		showError(err, problemContainerRoot);
+		problemState.reset(); // Never show the previous user's problems again.
+		problemState.fail(err);
 	});
 }
 

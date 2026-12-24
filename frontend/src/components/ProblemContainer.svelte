@@ -1,11 +1,22 @@
 <script>
 	import ProblemCard from "./ProblemCard.svelte";
 
-	const { problems } = $props();
+	const { problems, stale = false } = $props();
 </script>
 
-<div id="problem-container">
-	{#each problems as problem}
+<div id="problem-container" class:stale>
+	{#each problems as problem (`${problem.contestId}${problem.index}`)}
 		<ProblemCard {problem} />
 	{/each}
 </div>
+
+<style>
+	div {
+		/* Stops the browser from scrolling to follow cards that move when the list changes. */
+		overflow-anchor: none;
+	}
+
+	.stale {
+		opacity: 0.2;
+	}
+</style>
