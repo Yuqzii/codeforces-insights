@@ -6,7 +6,7 @@
 		ratingRange,
 		setMinRating,
 		setMaxRating,
-	} from "../rating-range.svelte";
+	} from "../recommendation.svelte.js";
 
 	const INPUT_WAIT = 300; // Time in ms.
 	const INTERVAL_SIZE = MAX_RATING - MIN_RATING;

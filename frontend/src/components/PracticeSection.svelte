@@ -2,7 +2,7 @@
 	import Error from "./Error.svelte";
 	import ProblemContainer from "./ProblemContainer.svelte";
 	import RatingSlider from "./RatingSlider.svelte";
-	import { problemState, refreshProblems } from "../problems.svelte.js";
+	import { problemState, refreshProblems } from "../recommendation.svelte.js";
 </script>
 
 <section id="practice-section" class="main-section">

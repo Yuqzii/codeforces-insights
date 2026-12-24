@@ -1,6 +1,7 @@
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { problemState, recommendProblems, startProblems } from "./problems.svelte.js";
-import { setMinRating, setMaxRating } from "./rating-range.svelte.js";
+import {
+	problemState, recommendProblems, setRatingRange, startProblems,
+} from "./recommendation.svelte.js";
 import { solvedStats, ratingState, performanceState } from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
 
@@ -84,13 +85,11 @@ function handleRatingHistory(handle, ratings, signal) {
 function handleUserInfo(userInfo) {
 	if (userInfo.rating === undefined) {
 		// Recommend low rated problems for user without rating.
-		setMinRating(800);
-		setMaxRating(1100);
+		setRatingRange(800, 1100);
 	} else {
 		const maxRatingDiff = 150;
 		const maxRating = Math.max(1100, userInfo.rating + maxRatingDiff); // Recommend at least [800, 1100]
-		setMinRating(userInfo.rating - maxRatingDiff);
-		setMaxRating(maxRating);
+		setRatingRange(userInfo.rating - maxRatingDiff, maxRating);
 	}
 
 }

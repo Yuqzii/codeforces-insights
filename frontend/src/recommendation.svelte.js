@@ -1,14 +1,31 @@
 import { getRecommendedProblems } from "./api.js";
-import { ratingRange } from "./rating-range.svelte.js";
 import { RequestState } from "./request-state.svelte.js";
+
+export const MIN_RATING = 800;
+export const MAX_RATING = 3500;
 
 const PROBLEM_COUNT = 6;
 const CONTEST_LOOKBACK = 5;
 
 export const problemState = new RequestState();
+export const ratingRange = $state({ min: 1200, max: 1400 });
 
 let solvedSubs;
 let controller = new AbortController();
+
+export function setMinRating(rating) {
+	ratingRange.min = Math.min(Math.max(MIN_RATING, rating), ratingRange.max);
+}
+
+export function setMaxRating(rating) {
+	ratingRange.max = Math.max(Math.min(MAX_RATING, rating), ratingRange.min);
+}
+
+export function setRatingRange(min, max) {
+	ratingRange.min = MIN_RATING; // So the old range can't limit the new one.
+	setMaxRating(max);
+	setMinRating(min);
+}
 
 // Marks problems as loading until recommendProblems is called with the new user's submissions.
 export function startProblems() {
