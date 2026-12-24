@@ -1,9 +1,9 @@
 <script>
-	const { error } = $props();
+	const { error, title = "Error" } = $props();
 </script>
 
 <div>
-	<h4>Error</h4>
+	<h4>{title}</h4>
 	<p>{error}</p>
 </div>
 

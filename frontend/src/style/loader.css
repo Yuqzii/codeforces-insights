@@ -41,18 +41,3 @@
 		transform: rotate(360deg);
 	}
 }
-
-#performance-loader {
-	flex-direction: row;
-	align-items: center;
-	gap: 10px;
-}
-
-#performance-loader p {
-	margin: 0;
-	font-size: 14px;
-}
-
-#performance-loader div {
-	position: relative;
-}

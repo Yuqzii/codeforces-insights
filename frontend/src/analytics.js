@@ -1,15 +1,13 @@
-import { RatingHistory, } from "./charts.js";
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { showError, toggleContentVisibility } from "./error.js"
+import { showError } from "./error.js"
 import { recommendProblems, markProblemsStale, clearProblemContainer, setMinRating, setMaxRating, problemContainerRoot } from "./rating-range.svelte.js";
-import { solvedStats } from "./chart-state.svelte.js";
+import { solvedStats, ratingState, performanceState } from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
 import { mount } from "svelte";
 import UserInfoCard from "./components/UserInfoCard.svelte";
 import SolvedRatingsCard from "./components/SolvedRatingsCard.svelte";
 import SolvedTagsCard from "./components/SolvedTagsCard.svelte";
-
-export const ratingHistory = new RatingHistory();
+import RatingHistoryCard from "./components/RatingHistoryCard.svelte";
 
 const userInfoRoot = document.getElementById("user-info-root");
 mount(UserInfoCard, { target: userInfoRoot });
@@ -20,27 +18,16 @@ mount(SolvedRatingsCard, { target: solvedRatingsRoot });
 const solvedTagsRoot = document.getElementById("solved-tags-root");
 mount(SolvedTagsCard, { target: solvedTagsRoot });
 
-const ratingHistoryEl = document.getElementById("rating-history");
-
-document.addEventListener("DOMContentLoaded", () => {
-	ratingHistory.updateChart();
-});
+const ratingHistoryRoot = document.getElementById("rating-history-root");
+mount(RatingHistoryCard, { target: ratingHistoryRoot });
 
 export async function updateAnalytics(handle, signal) {
 	user.start();
 	solvedStats.start();
-
-	toggleContentVisibility(ratingHistoryEl, true);
-
-	ratingHistory.loading = true;
-	ratingHistory.updateChart();
+	ratingState.start();
+	performanceState.reset();
 
 	markProblemsStale();
-
-	// Prevent displaying stale data.
-	ratingHistory.updatePerfomanceData([]);
-	ratingHistory.updateRatingData([]);
-	ratingHistory.updateSolvedData([]);
 
 	// Remove all previous error messages.
 	const errorElems = document.querySelectorAll(".error-container");
@@ -68,9 +55,6 @@ export async function updateAnalytics(handle, signal) {
 
 		solvedStats.fail(err);
 
-		// Show error without hiding entire chart, as the rating history fetch can still succeed.
-		showError(err, ratingHistoryEl);
-
 		throw err;
 	});
 
@@ -78,8 +62,7 @@ export async function updateAnalytics(handle, signal) {
 		handleRatingHistory(handle, ratings, signal);
 	}).catch(err => {
 		if (err.name === "AbortError") return;
-		toggleContentVisibility(ratingHistoryEl, false);
-		showError(err, ratingHistoryEl);
+		ratingState.fail(err);
 	});
 
 	// Recommend problems after we have user's rating and submissions.
@@ -98,19 +81,11 @@ function handleSolved(solved) {
 	});
 
 	solvedStats.succeed(solved);
-
-	const solvedTime = new Array();
-	solved.forEach(sub => {
-		if (sub.problem.rating != undefined) {
-			solvedTime.push({ timestamp: sub.creationTimeSeconds, rating: sub.problem.rating });
-		}
-	});
-
-	updateSolvedRatingsTime(solvedTime);
 }
 
 function handleRatingHistory(handle, ratings, signal) {
-	updateRatingChanges(ratings);
+	ratingState.succeed(ratings);
+	performanceState.start();
 
 	const perfRequestData = new Array();
 	ratings.forEach(rating => {
@@ -126,8 +101,7 @@ function handleRatingHistory(handle, ratings, signal) {
 		updatePerformance(perf)
 	}).catch(err => {
 		if (err.name === "AbortError") return;
-		// Show error without hiding the other content, as we still have some information to display.
-		showError(err, ratingHistoryEl);
+		performanceState.fail(err);
 	});
 }
 
@@ -164,22 +138,8 @@ function filterSolved(submissions) {
 	return uniqueSolved;
 }
 
-function updateRatingChanges(ratingChanges) {
-	ratingHistory.updateRatingData(ratingChanges);
-	ratingHistory.loading = false;
-	ratingHistory.updateChart();
-}
-
-function updateSolvedRatingsTime(ratingsTime) {
-	ratingHistory.updateSolvedData(ratingsTime);
-	ratingHistory.loading = false;
-	ratingHistory.updateChart();
-}
-
 function updatePerformance(performance) {
 	performance.sort((a, b) => a.timestamp - b.timestamp);
 
-	ratingHistory.updatePerfomanceData(performance);
-	ratingHistory.loading = false;
-	ratingHistory.updateChart();
+	performanceState.succeed(performance);
 }
