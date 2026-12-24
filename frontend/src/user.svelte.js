@@ -1,1 +1,3 @@
-export const user = $state({ info: null, loading: true, error: null });
+import { RequestState } from "./request-state.svelte.js";
+
+export const user = new RequestState();

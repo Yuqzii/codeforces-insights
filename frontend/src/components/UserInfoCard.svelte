@@ -15,37 +15,37 @@
 		<Error error={user.error} />
 	{:else}
 		<div class="analytics-content">
-			{#if user.info}
+			{#if user.data}
 				<div class="user-stats">
-					<a href={profileURL + user.info.handle} class="username">
-						{user.info.handle}
+					<a href={profileURL + user.data.handle} class="username">
+						{user.data.handle}
 					</a>
 					<ul>
 						<li>
 							Rating: <span
 								class="glow-color weight-450"
 								style:--text-color={getRatingColor(
-									user.info.rating,
+									user.data.rating,
 								)}
 							>
-								{user.info.rating}
+								{user.data.rating}
 							</span>
 						</li>
 						<li>
 							Peak rating: <span
 								class="glow-color weight-450"
 								style:--text-color={getRatingColor(
-									user.info.maxRating,
+									user.data.maxRating,
 								)}
 							>
-								{user.info.maxRating}
+								{user.data.maxRating}
 							</span>
 						</li>
 						<li>
-							Percentile: {#if user.info.rating === undefined}
+							Percentile: {#if user.data.rating === undefined}
 								-
 							{:else}
-								{#await getPercentile(user.info.rating) then percentile}
+								{#await getPercentile(user.data.rating) then percentile}
 									<span class="glow-text weight-600">
 										{(percentile * 100).toFixed(2)}%
 									</span>
@@ -55,15 +55,12 @@
 							{/if}
 						</li>
 						<li>
-							Country: <span>{user.info.country || "-"}</span>
+							Country: <span>{user.data.country || "-"}</span>
 						</li>
 					</ul>
 				</div>
 				<div class="depth-1 user-title-photo">
-					<img
-						src="https://userpic.codeforces.org/no-title.jpg"
-						alt="User Title Photo"
-					/>
+					<img src={user.data.titlePhoto} alt="User Title Photo" />
 				</div>
 			{/if}
 			{#if user.loading}<div class="loader"></div>{/if}

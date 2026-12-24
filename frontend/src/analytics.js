@@ -36,14 +36,14 @@ export async function updateAnalytics(handle, signal) {
 	toggleOtherTags.style.display = "none";
 	solvedTags.updateChart();
 
-	solvedStats.loading = true;
+	user.start();
+	solvedStats.start();
 
 	toggleContentVisibility(solvedTagsEl, true);
 	toggleContentVisibility(ratingHistoryEl, true);
 
 	ratingHistory.loading = true;
 	ratingHistory.updateChart();
-	user.loading = true;
 
 	markProblemsStale();
 
@@ -59,14 +59,12 @@ export async function updateAnalytics(handle, signal) {
 	});
 
 	const userInfoTask = getUserInfo(handle, signal).then(info => {
-		user.info = info;
-		user.loading = false;
+		user.succeed(info);
 
 		handleUserInfo(info);
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
-		user.error = err;
-		user.loading = false;
+		user.fail(err);
 		throw err;
 	});
 
@@ -80,8 +78,7 @@ export async function updateAnalytics(handle, signal) {
 		toggleContentVisibility(solvedTagsEl, false);
 		showError(err, solvedTagsEl);
 
-		solvedStats.loading = false;
-		solvedStats.error = err;
+		solvedStats.fail(err);
 
 		// Show error without hiding entire chart, as the rating history fetch can still succeed.
 		showError(err, ratingHistoryEl);
@@ -129,8 +126,9 @@ function handleSolved(solved) {
 	const sortedTagCnt = Object.entries(tagCnt)
 		.sort((a, b) => b[1] - a[1]);
 
+	solvedStats.succeed({ ratings: ratingCnt });
+
 	updateTags(sortedTagCnt);
-	updateSolvedRatings(ratingCnt);
 	updateSolvedRatingsTime(solvedTime);
 }
 
@@ -194,11 +192,6 @@ function updateTags(tagCnts) {
 	solvedTags.loading = false;
 	toggleOtherTags.style.display = "inline";
 	solvedTags.updateChart();
-}
-
-function updateSolvedRatings(ratingCnts) {
-	solvedStats.ratings = ratingCnts;
-	solvedStats.loading = false;
 }
 
 function updateRatingChanges(ratingChanges) {

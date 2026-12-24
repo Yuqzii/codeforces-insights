@@ -13,7 +13,7 @@
 		const counts = {};
 
 		let prev = 700;
-		Object.entries(solvedStats.ratings).forEach(([ratingStr, cnt]) => {
+		Object.entries(solvedStats.data.ratings).forEach(([ratingStr, cnt]) => {
 			const rating = Number(ratingStr);
 
 			for (let i = prev + 100; i < rating; i += 100) counts[i] = 0;
@@ -76,7 +76,7 @@
 			</button>
 		</header>
 		<div class="analytics-content">
-			{#if solvedStats.ratings}
+			{#if solvedStats.data}
 				<Chart {config} label="Chart of solved problem ratings" />
 			{/if}
 			{#if solvedStats.loading}<div class="loader"></div>{/if}
