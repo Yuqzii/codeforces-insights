@@ -20,7 +20,7 @@
 	}
 
 	function commit(input, key, update) {
-		update(Number(input.value));
+		update(Math.round(Number(input.value)));
 		input.value = ratingRange[key]; // Show clamped value.
 		clearTimeout(timer);
 		onChange();
