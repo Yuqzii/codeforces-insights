@@ -1,64 +1,37 @@
-import { updateAnalytics } from "./analytics";
-
-const form = document.getElementById("user-form");
-const heroInput = document.getElementById("handle-input");
-const navInput = document.getElementById("handle-input-nav");
-
-navInput.style.display = "block";
-
-const observer = new IntersectionObserver(entries => {
-	entries.forEach(entry => {
-		if (!entry.isIntersecting) {
-			navInput.classList.remove("hidden");
-		} else
-			navInput.classList.add("hidden");
-	});
-}, {
-	threshold: 0.9
-});
-
-observer.observe(heroInput);
+import { updateAnalytics } from "./analytics.js";
+import { search } from "./search-state.svelte.js";
 
 let controller = new AbortController();
 
-export function listenForSearch(onReveal) {
-	form.addEventListener("submit", e => {
-		e.preventDefault();
+export function searchFromURL(onReveal) {
+	const handle = new URLSearchParams(window.location.search).get("handle");
+	if (handle) searchUser(handle, onReveal);
+}
 
-		const handle = heroInput.value.trim();
-		if (!handle) return;
-
-		navInput.value = handle;
-
-		onReveal();
-
-		updateHandleInURL(handle);
-		analyzeUser(handle);
-	});
-
-	navInput.addEventListener("change", e => {
-		e.preventDefault();
-
-		const handle = navInput.value.trim();
-		if (!handle) return;
-
-		heroInput.value = handle;
-
-		updateHandleInURL(handle);
-		analyzeUser(handle);
-	});
-
-	const handle = new URLSearchParams(window.location.search).get("handle")?.trim();
+export function searchUser(input, onReveal) {
+	const handle = input.trim();
 	if (!handle) return;
 
-	setSearchValues(handle);
-	onReveal();
+	search.handle = handle;
+
+	onReveal?.();
+
+	updateHandleInURL(handle);
 	analyzeUser(handle);
 }
 
-export function setSearchValues(handle) {
-	heroInput.value = handle;
-	navInput.value = handle;
+// Shows the nav input only while the hero input is scrolled out of view.
+export function toggleNavInput(heroInput) {
+	const observer = new IntersectionObserver(entries => {
+		entries.forEach(entry => {
+			search.navInputHidden = entry.isIntersecting;
+		});
+	}, {
+		threshold: 0.9
+	});
+
+	observer.observe(heroInput);
+	return () => observer.disconnect();
 }
 
 function updateHandleInURL(handle) {

@@ -4,13 +4,20 @@
     "@eslint/js": "^9.39.2",
     "@html-eslint/eslint-plugin": "^0.55.0",
     "@html-eslint/parser": "^0.55.0",
+    "@sveltejs/vite-plugin-svelte": "^7.3.3",
     "eslint": "^9.39.2",
+    "eslint-plugin-svelte": "^3.24.1",
     "globals": "^17.0.0",
+    "svelte": "^5.61.1",
     "vite": "^8.4.4"
   },
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "lint": "npx eslint src/**"
+  },
+  "dependencies": {
+    "chart.js": "4.5.0",
+    "chartjs-adapter-date-fns": "3.0.0"
   }
 }
