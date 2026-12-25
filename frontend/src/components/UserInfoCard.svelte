@@ -2,12 +2,17 @@
 	import { getPercentile } from "../api.js";
 	import { getRatingColor } from "../chart-state.svelte.js";
 	import { user } from "../user.svelte.js";
+	import { observeAndAnimate } from "../entrance-anim.js";
 	import Error from "./Error.svelte";
 
 	const profileURL = "https://codeforces.com/profile/";
 </script>
 
-<div class="card depth-2 user-info" style="grid-area: user-info">
+<div
+	class="card depth-2 user-info"
+	style="grid-area: user-info"
+	{@attach observeAndAnimate}
+>
 	<header class="analytics-header">
 		<h3>User Info</h3>
 	</header>

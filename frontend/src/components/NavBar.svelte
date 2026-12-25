@@ -148,13 +148,13 @@
 		position: absolute;
 		right: 50%;
 		bottom: 50%;
-		transform: translate(50%, 50%);
+		translate: 50% 50%;
 		padding: 0.6em 1.2em;
 		width: clamp(5em, 15vw, 15em);
 	}
 
 	.handle-input-nav.hidden {
-		transform: translate(50%, -6em);
+		translate: 50% -6em;
 	}
 
 	.theme-select {

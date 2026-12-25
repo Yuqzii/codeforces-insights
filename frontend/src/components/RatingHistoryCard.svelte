@@ -1,6 +1,7 @@
 <script>
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
+	import { observeAndAnimate } from "../entrance-anim";
 	import {
 		solvedStats,
 		chartColors,
@@ -152,7 +153,11 @@
 	});
 </script>
 
-<div class="card depth-2" style="grid-area: rating-history">
+<div
+	class="card depth-2"
+	style="grid-area: rating-history"
+	{@attach observeAndAnimate}
+>
 	<header class="analytics-header">
 		<h3>Rating History</h3>
 		{#if performanceState.loading}

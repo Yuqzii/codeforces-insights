@@ -14,7 +14,7 @@
 	target="_blank"
 	class="depth2-interactive depth-2 card"
 	href={path}
-	{@attach (node) => observeAndAnimate([node])}
+	{@attach observeAndAnimate}
 >
 	<header class="problem-header">
 		<div>

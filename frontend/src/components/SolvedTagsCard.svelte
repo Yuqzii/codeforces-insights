@@ -1,6 +1,7 @@
 <script>
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
+	import { observeAndAnimate } from "../entrance-anim";
 	import {
 		solvedStats,
 		chartColors,
@@ -75,7 +76,11 @@
 	});
 </script>
 
-<div class="card depth-2" style="grid-area: solved-tags">
+<div
+	class="card depth-2"
+	style="grid-area: solved-tags"
+	{@attach observeAndAnimate}
+>
 	{#if solvedStats.error}
 		<Error error={solvedStats.error} />
 	{:else}
