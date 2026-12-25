@@ -43,7 +43,7 @@ export function recommendProblems(solved) {
 // them in arbitrary order, so they are sorted by score first. Problems that are recommended
 // again keep their position in the grid, and new problems fill the empty slots, best first.
 function mergeProblems(oldProblems, newRecs) {
-	const sorted = newRecs.toSorted((a, b) => b.score - a.score).map(rec => rec.problem);
+	const sorted = [...newRecs].sort((a, b) => b.score - a.score).map(rec => rec.problem);
 	const keyOf = problem => `${problem.contestId}${problem.index}`;
 
 	const merged = new Array(sorted.length);
