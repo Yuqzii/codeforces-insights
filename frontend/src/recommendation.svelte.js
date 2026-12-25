@@ -39,6 +39,33 @@ export function recommendProblems(solved) {
 	refreshProblems();
 }
 
+// Combines the new recommendations with the currently shown problems. The backend returns
+// them in arbitrary order, so they are sorted by score first. Problems that are recommended
+// again keep their position in the grid, and new problems fill the empty slots, best first.
+function mergeProblems(oldProblems, newRecs) {
+	const sorted = newRecs.toSorted((a, b) => b.score - a.score).map(rec => rec.problem);
+	const keyOf = problem => `${problem.contestId}${problem.index}`;
+
+	const merged = new Array(sorted.length);
+	const placed = new Array(sorted.length).fill(false);
+
+	oldProblems.forEach((problem, i) => {
+		if (i >= merged.length) return;
+		const j = sorted.findIndex(p => keyOf(p) === keyOf(problem));
+		if (j !== -1 && !placed[j]) {
+			merged[i] = sorted[j];
+			placed[j] = true;
+		}
+	});
+
+	const rest = sorted.filter((_, j) => !placed[j]);
+	for (let i = 0; i < merged.length; i++) {
+		merged[i] ??= rest.shift();
+	}
+
+	return merged.filter(Boolean);
+}
+
 // Recommends problems for the current user again, using the current rating range.
 export function refreshProblems() {
 	if (solvedSubs === undefined)
@@ -50,8 +77,7 @@ export function refreshProblems() {
 	problemState.start();
 	getRecommendedProblems(PROBLEM_COUNT, ratingRange, CONTEST_LOOKBACK, solvedSubs, controller.signal)
 		.then(problems => {
-			// Extract only the problem field, originally has both score and problem.
-			problemState.succeed(problems.map(p => p.problem));
+			problemState.succeed(mergeProblems(problemState.data ?? [], problems));
 		}).catch(err => {
 			if (err.name === "AbortError") return;
 			problemState.fail(err);

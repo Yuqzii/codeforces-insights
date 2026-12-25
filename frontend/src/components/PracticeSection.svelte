@@ -11,9 +11,11 @@
 	{#if problemState.error}
 		<Error error={problemState.error} />
 	{:else if problemState.data}
-		<ProblemContainer
-			problems={problemState.data}
-			stale={problemState.loading}
-		/>
+		{#key problemState.data}
+			<ProblemContainer
+				problems={problemState.data}
+				stale={problemState.loading}
+			/>
+		{/key}
 	{/if}
 </section>
