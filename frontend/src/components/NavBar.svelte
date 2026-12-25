@@ -66,6 +66,10 @@
 	.nav-bar {
 		--transparency: 100%;
 
+		/* Makes shadows in the nav lighter. */
+		--bg-shadow: var(--bg);
+		--bg-dark: var(--bg);
+
 		position: fixed;
 		display: flex;
 		align-items: flex-end;
@@ -77,7 +81,11 @@
 		box-sizing: border-box;
 		font-size: var(--nav-font-size);
 
-		background-color: color-mix(in srgb, var(--bg1), transparent var(--transparency));
+		background-color: color-mix(
+			in srgb,
+			var(--bg1),
+			transparent var(--transparency)
+		);
 
 		/* Avoids white flash when scrolling. */
 		outline-color: color-mix(in srgb, var(--bg2), transparent 100%);
