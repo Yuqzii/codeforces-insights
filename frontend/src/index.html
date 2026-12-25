@@ -17,7 +17,12 @@
 
 	<script>
 		const defaultTheme = "theme-catppuccin";
-		const theme = localStorage.getItem("theme") || defaultTheme;
+		let theme = defaultTheme;
+		try {
+			theme = localStorage.getItem("theme") || defaultTheme;
+		} catch {
+			// Storage blocked; use the default theme.
+		}
 		document.documentElement.classList.add(theme);
 	</script>
 

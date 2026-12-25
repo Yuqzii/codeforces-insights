@@ -15,7 +15,12 @@
 	let theme = $state(loadTheme());
 
 	function loadTheme() {
-		const saved = localStorage.getItem("theme");
+		let saved;
+		try {
+			saved = localStorage.getItem("theme");
+		} catch {
+			return DEFAULT_THEME; // Storage blocked; persistence is best effort.
+		}
 		if (THEMES.some((t) => t.value === saved)) return saved;
 		return DEFAULT_THEME;
 	}
@@ -24,7 +29,11 @@
 		const root = document.documentElement;
 		for (const t of THEMES) root.classList.remove(t.value);
 		root.classList.add(theme);
-		localStorage.setItem("theme", theme);
+		try {
+			localStorage.setItem("theme", theme);
+		} catch {
+			// Storage blocked; persistence is best effort.
+		}
 		getColors();
 	});
 </script>
