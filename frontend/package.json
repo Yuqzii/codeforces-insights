@@ -15,5 +15,9 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "npx eslint src/**"
+  },
+  "dependencies": {
+    "chart.js": "4.5.0",
+    "chartjs-adapter-date-fns": "3.0.0"
   }
 }

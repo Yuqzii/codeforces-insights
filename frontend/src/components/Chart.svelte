@@ -1,9 +1,36 @@
 <script>
+	import { chartColors } from "../chart-state.svelte.js";
+
 	const { config, label, square = false } = $props();
 
 	function draw(canvas) {
-		const chart = new Chart(canvas, config);
-		return () => chart.destroy();
+		// Read synchronously, as reads after an await are not tracked for re-running.
+		const cfg = config;
+		const colors = chartColors.current;
+
+		let chart;
+		let cancelled = false;
+
+		// Loaded lazily so the page doesn't wait for Chart.js, which is large.
+		(async () => {
+			const { default: Chart } = await import("chart.js/auto");
+			await import("chartjs-adapter-date-fns");
+			if (cancelled) return;
+
+			Chart.defaults.color = colors.fg;
+			Chart.defaults.borderColor = colors.border;
+			Chart.defaults.plugins.tooltip.backgroundColor = colors.bg2;
+			Chart.defaults.plugins.tooltip.borderColor = colors.fg;
+			Chart.defaults.plugins.tooltip.bodyColor = colors.fg;
+			Chart.defaults.plugins.tooltip.titleColor = colors.fg;
+
+			chart = new Chart(canvas, cfg);
+		})();
+
+		return () => {
+			cancelled = true;
+			chart?.destroy();
+		};
 	}
 </script>
 

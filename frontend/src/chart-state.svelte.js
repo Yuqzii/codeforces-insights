@@ -29,40 +29,19 @@ export function getRatingColor(rating) {
 	return ratingRanges.find(range => rating >= range.min && rating <= range.max)?.color || "#ffffff";
 }
 
-// eslint-disable-next-line no-unused-vars
-var fgColor, bgColor, bg1Color, bg2Color, shadowColor, borderColor;
-var redColor, orangeColor, greenColor, yellowColor, blueColor, purpleColor, aquaColor;
-
 export function getColors() {
 	const style = window.getComputedStyle(document.documentElement);
-	fgColor = style.getPropertyValue("--fg");
-	bgColor = style.getPropertyValue("--bg");
-	bg1Color = style.getPropertyValue("--bg1");
-	bg2Color = style.getPropertyValue("--bg2");
-	shadowColor = style.getPropertyValue("--shadow");
-	borderColor = style.getPropertyValue("--border");
-	redColor = style.getPropertyValue("--red");
-	orangeColor = style.getPropertyValue("--orange");
-	greenColor = style.getPropertyValue("--green");
-	yellowColor = style.getPropertyValue("--yellow");
-	blueColor = style.getPropertyValue("--blue");
-	purpleColor = style.getPropertyValue("--purple");
-	aquaColor = style.getPropertyValue("--aqua");
-
-	Chart.defaults.color = fgColor;
-	Chart.defaults.borderColor = borderColor;
-	Chart.defaults.plugins.tooltip.backgroundColor = bg2Color;
-	Chart.defaults.plugins.tooltip.borderColor = fgColor;
-	Chart.defaults.plugins.tooltip.bodyColor = fgColor;
-	Chart.defaults.plugins.tooltip.titleColor = fgColor;
 
 	chartColors.current = {
-		red: redColor,
-		orange: orangeColor,
-		green: greenColor,
-		yellow: yellowColor,
-		blue: blueColor,
-		purple: purpleColor,
-		aqua: aquaColor,
+		fg: style.getPropertyValue("--fg"),
+		border: style.getPropertyValue("--border"),
+		bg2: style.getPropertyValue("--bg2"),
+		red: style.getPropertyValue("--red"),
+		orange: style.getPropertyValue("--orange"),
+		green: style.getPropertyValue("--green"),
+		yellow: style.getPropertyValue("--yellow"),
+		blue: style.getPropertyValue("--blue"),
+		purple: style.getPropertyValue("--purple"),
+		aqua: style.getPropertyValue("--aqua"),
 	};
 }
