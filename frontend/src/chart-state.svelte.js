@@ -23,17 +23,8 @@ function filterSolved(submissions) {
 	return uniqueSolved;
 }
 
-class SolvedStatsState extends RequestState {
-	succeed(submissions) {
-		super.succeed(filterSolved(submissions));
-	}
-}
-
-class PerformanceState extends RequestState {
-	succeed(performance) {
-		const sorted = [...performance].sort((a, b) => a.timestamp - b.timestamp);
-		super.succeed(sorted);
-	}
+function sortPerformance(performance) {
+	return [...performance].sort((a, b) => a.timestamp - b.timestamp);
 }
 
 export function toPerformanceRequest(ratings) {
@@ -45,9 +36,9 @@ export function toPerformanceRequest(ratings) {
 	}));
 }
 
-export const solvedStats = new SolvedStatsState();
+export const solvedStats = new RequestState(filterSolved);
 export const ratingState = new RequestState();
-export const performanceState = new PerformanceState();
+export const performanceState = new RequestState(sortPerformance);
 
 class ChartColors {
 	current = $state.raw({});

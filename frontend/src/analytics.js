@@ -1,5 +1,10 @@
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
-import { problemState, recommendProblems, startProblems } from "./recommendation.svelte.js";
+import {
+	problemState,
+	recommendProblems,
+	setRatingRangeForUser,
+	startProblems,
+} from "./recommendation.svelte.js";
 import {
 	performanceState,
 	ratingState,
@@ -17,6 +22,7 @@ export async function updateAnalytics(handle, signal) {
 
 	const userInfoTask = getUserInfo(handle, signal).then(info => {
 		user.succeed(info);
+		setRatingRangeForUser(info.rating);
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
 		user.fail(err);
