@@ -196,6 +196,26 @@ func (db *db) UpsertProblemsBatchTx(ctx context.Context, q Querier, probs []code
 	return affected, nil
 }
 
+func (db *db) UpsertContestProblemsTx(ctx context.Context, q Querier,
+	probs []codeforces.Problem, internalContestID int) error {
+
+	batch := &pgx.Batch{}
+	for _, p := range probs {
+		batch.Queue(`
+			INSERT INTO contest_problems (contest_id, index, points)
+			VALUES ($1, $2, NULLIF($3::real, 0))
+			ON CONFLICT (contest_id, index)
+			DO UPDATE SET points = EXCLUDED.points`,
+			internalContestID, p.Index, p.Points)
+	}
+
+	if err := q.SendBatch(ctx, batch).Close(); err != nil {
+		return fmt.Errorf("closing batch result: %w", err)
+	}
+
+	return nil
+}
+
 type probWithDiv struct {
 	codeforces.Problem
 	Div       int       `db:"div"`

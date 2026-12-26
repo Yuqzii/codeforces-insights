@@ -64,7 +64,7 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 
 	contestants := codeforces.MergeRatingsWithStandings(ratings, standings.Contestants)
 
-	return f.insertContestDB(ctx, contest, contestants)
+	return f.insertContestDB(ctx, contest, contestants, standings.Problems)
 }
 
 // @param maxAge The maximum age allowed before the data is considered stale.
@@ -128,10 +128,10 @@ func (f *fetcher) FindSpecificContest(ctx context.Context, id int) (codeforces.C
 	return codeforces.Contest{}, ErrContestNotInList
 }
 
-// Upserts the provided contest and contestants.
+// Upserts the provided contest, contestants and contest problems.
 // Uses a gouroutine to avoid blocking while waiting for the DB update.
 func (f *fetcher) insertContestDB(ctx context.Context, contest *codeforces.Contest,
-	contestants []codeforces.Contestant) error {
+	contestants []codeforces.Contestant, problems []codeforces.Problem) error {
 
 	err := f.tx.WithTx(ctx, func(q db.Querier) error {
 		id, err := f.contestRepo.UpsertContestTx(ctx, q, contest)
@@ -142,6 +142,11 @@ func (f *fetcher) insertContestDB(ctx context.Context, contest *codeforces.Conte
 		err = f.contestRepo.InsertContestResultsTx(ctx, q, contestants, id)
 		if err != nil {
 			return fmt.Errorf("inserting contest %d results: %w", id, err)
+		}
+
+		err = f.contestRepo.UpsertContestProblemsTx(ctx, q, problems, id)
+		if err != nil {
+			return fmt.Errorf("upserting contest %d problems: %w", id, err)
 		}
 
 		return nil

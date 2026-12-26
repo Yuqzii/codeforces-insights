@@ -139,6 +139,10 @@ func TestRunContestsRetryAndAccounting(t *testing.T) {
 			resultInserts = append(resultInserts, id)
 			return nil
 		},
+		upsertProblems: func(gotQ db.Querier, _ []codeforces.Problem, _ int) error {
+			require.Same(t, q, gotQ)
+			return nil
+		},
 	}
 	tx := fakeTxManager(func(ctx context.Context, run func(db.Querier) error) error {
 		require.Equal(t, t.Context(), ctx)

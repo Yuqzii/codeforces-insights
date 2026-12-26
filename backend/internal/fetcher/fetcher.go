@@ -29,6 +29,7 @@ type ContestRepository interface {
 	UpsertContestTx(context.Context, db.Querier, *codeforces.Contest) (id int, err error)
 	UpsertContest(context.Context, *codeforces.Contest) (id int, err error)
 	InsertContestResultsTx(context.Context, db.Querier, []codeforces.Contestant, int) error
+	UpsertContestProblemsTx(context.Context, db.Querier, []codeforces.Problem, int) error
 	ContestsExists(context.Context, []int) (existingIDs map[int]struct{}, err error)
 	FindStaleContests(context.Context, time.Duration) (ids []int, err error)
 }
