@@ -69,7 +69,7 @@ func main() {
 	rec := recommender.New(db)
 
 	log.Println("Setting up virtual tracker")
-	tracker := virtual.NewTracker(cfClient, db, store)
+	tracker := virtual.NewTracker(cfClient, cfClient, db, store)
 
 	log.Println("Setting up API handler")
 

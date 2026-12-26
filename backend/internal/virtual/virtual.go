@@ -17,6 +17,10 @@ type SubmissionsProvider interface {
 	GetSubmissions(ctx context.Context, handle string) ([]codeforces.Submission, error)
 }
 
+type RatingChangesProvider interface {
+	GetRatingChanges(ctx context.Context, handle string) ([]codeforces.RatingChange, error)
+}
+
 type ContestsProvider interface {
 	ContestsWithIDs(ctx context.Context, ids []int) ([]codeforces.Contest, error)
 }
@@ -28,17 +32,20 @@ type ResultsProvider interface {
 
 type VirtualTracker struct {
 	subs     SubmissionsProvider
+	ratings  RatingChangesProvider
 	contests ContestsProvider
 	results  ResultsProvider
 }
 
 func NewTracker(
 	subsProvider SubmissionsProvider,
+	ratingsProvider RatingChangesProvider,
 	contestProvider ContestsProvider,
 	resultsProvider ResultsProvider,
 ) *VirtualTracker {
 	return &VirtualTracker{
 		subs:     subsProvider,
+		ratings:  ratingsProvider,
 		contests: contestProvider,
 		results:  resultsProvider,
 	}
@@ -48,11 +55,15 @@ type VirtualCalculationData struct {
 	contestID int
 	points    float32
 	penalty   int // Only useful for ICPC type contests.
+	startTime int // When the user started the virtual contest.
 }
 
 type VirtualPerformance struct {
-	ContestID   int `json:"contestId"`
-	Performance int `json:"performance"`
+	ContestID     int `json:"contestId"`
+	Performance   int `json:"performance"`
+	RatingDelta   int `json:"ratingDelta"`
+	VirtualRating int `json:"virtualRating"` // Rating after the contest.
+	Timestamp     int `json:"timestamp"`     // When the user started the contest.
 }
 
 var (
@@ -60,8 +71,10 @@ var (
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
 )
 
-// Calculates the user's performance in each of their virtual contests. Contests where no
-// contestant has a known score are left out, as the user can't be ranked in them.
+// Calculates the user's performance and rating delta in each of their virtual contests, sorted by
+// when they were started. Each delta is based on the virtual rating after the previous contest,
+// which is reset to the user's official rating whenever that changes.
+// Contests where no contestant has a known score are left out, as the user can't be ranked in them.
 func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle string) (
 	[]VirtualPerformance, error,
 ) {
@@ -71,7 +84,22 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 	}
 
 	perfs := make([]VirtualPerformance, 0, len(virtuals))
+	if len(virtuals) == 0 {
+		return perfs, nil
+	}
+
+	official, err := vt.ratings.GetRatingChanges(ctx, handle)
+	if err != nil && !errors.Is(err, codeforces.ErrNoRating) {
+		return nil, fmt.Errorf("getting official rating changes: %w", err)
+	}
+
+	rating := stats.InitialRating
 	for _, data := range virtuals {
+		for len(official) > 0 && official[0].Timestamp <= data.startTime {
+			rating = official[0].NewRating
+			official = official[1:]
+		}
+
 		// TODO: Currently this runs two db queries per virtual contest.
 		// It would be better to have more specialised queries returning less data,
 		// such that we could have only a couple queries returning all the data for every contest.
@@ -80,27 +108,36 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 			return nil, fmt.Errorf("getting results for contest %d: %w", data.contestID, err)
 		}
 
-		rank, ok := virtualRank(data, contestants)
+		bestRank, worstRank, ok := virtualRank(data, contestants)
 		if !ok {
 			log.Printf("skipping virtual contest %d: no known scores\n", data.contestID)
 			continue
 		}
 
 		seed := stats.CalculateSeed(contestants, contest)
+		inc := seed.EstimateInc(contestants)
+		delta := seed.CalculateOutsiderRatingDelta(worstRank, rating, inc)
+		rating += delta
 		perfs = append(perfs, VirtualPerformance{
-			ContestID:   data.contestID,
-			Performance: seed.CalculateOutsiderPerformance(rank),
+			ContestID:     data.contestID,
+			Performance:   seed.CalculateOutsiderPerformance(bestRank),
+			RatingDelta:   delta,
+			VirtualRating: rating,
+			Timestamp:     data.startTime,
 		})
 	}
 
 	return perfs, nil
 }
 
-// Finds the best rank among the contestants that the virtual participant ties or beats.
+// Finds the best and worst rank among everyone with the same score as the virtual participant,
+// themself included. Codeforces displays the best rank, but calculates deltas from the worst.
 // Contestants with unknown scores are ignored, but the stored ranks still account for them.
 // Returns false if no contestant has a known score.
-func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (int, bool) {
-	rank, ok := len(contestants)+1, false
+func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (
+	best, worst int, ok bool,
+) {
+	best, worst = len(contestants)+1, len(contestants)+1
 	points := float64(data.points)
 	for i := range contestants {
 		c := &contestants[i]
@@ -108,15 +145,21 @@ func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contesta
 			continue
 		}
 		ok = true
-		if points > *c.Points || (points == *c.Points && data.penalty <= *c.Penalty) {
-			rank = min(rank, c.Rank)
+		// Positive if the virtual participant did better than c.
+		diff := cmp.Or(cmp.Compare(points, *c.Points), cmp.Compare(*c.Penalty, data.penalty))
+		if diff >= 0 {
+			best = min(best, c.Rank)
+		}
+		if diff > 0 {
+			worst = min(worst, c.Rank)
 		}
 	}
-	return rank, ok
+	return best, worst, ok
 }
 
 // Finds all the times the user has participated in a virtual contest and made at least one
 // submission, along with the data necessary for calculating their final rank.
+// Sorted by when the user started the contests.
 func (vt *VirtualTracker) findVirtualContests(ctx context.Context, handle string) (
 	[]*VirtualCalculationData, error,
 ) {
@@ -156,9 +199,13 @@ func (vt *VirtualTracker) findVirtualContests(ctx context.Context, handle string
 			return nil, fmt.Errorf("calculating data for contest %d: %w", contests[i].ID, err)
 		}
 
+		data.startTime = subsInContest[contests[i].ID][0].Author.StartTime
 		result = append(result, data)
-
 	}
+
+	slices.SortFunc(result, func(a, b *VirtualCalculationData) int {
+		return a.startTime - b.startTime
+	})
 
 	return result, nil
 }
