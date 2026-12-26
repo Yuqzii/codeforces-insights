@@ -27,6 +27,17 @@ export function setRatingRange(min, max) {
 	setMinRating(min);
 }
 
+// Recommends problems around the user's rating, and at least [800, 1100].
+export function setRatingRangeForUser(rating) {
+	if (rating === undefined) {
+		// Recommend low rated problems for user without rating.
+		setRatingRange(800, 1100);
+		return;
+	}
+	const maxRatingDiff = 150;
+	setRatingRange(rating - maxRatingDiff, Math.max(1100, rating + maxRatingDiff));
+}
+
 // Marks problems as loading until recommendProblems is called with the new user's submissions.
 export function startProblems() {
 	controller.abort();

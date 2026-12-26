@@ -2,9 +2,43 @@ import { RequestState } from "./request-state.svelte.js";
 
 export const ANIM_DURATION = 750; // Time in ms.
 
-export const solvedStats = new RequestState();
+function filterSolved(submissions) {
+	const solved = [];
+	submissions.forEach(sub => {
+		if (sub.verdict === "OK") {
+			sub.problemId = sub.contestId + sub.problem.index;
+			solved.push(sub);
+		}
+	});
+
+	solved.sort((a, b) => a.problemId.localeCompare(b.problemId));
+	const uniqueSolved = [];
+	solved.forEach(sub => {
+		if (uniqueSolved.length === 0 || sub.problemId !== uniqueSolved.at(-1).problemId) {
+			uniqueSolved.push(sub);
+		}
+	});
+
+	uniqueSolved.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
+	return uniqueSolved;
+}
+
+function sortPerformance(performance) {
+	return [...performance].sort((a, b) => a.timestamp - b.timestamp);
+}
+
+export function toPerformanceRequest(ratings) {
+	return ratings.map(rating => ({
+		contestId: rating.contestId,
+		oldRating: rating.oldRating,
+		rank: rating.rank,
+		ratingUpdateTimeSeconds: rating.ratingUpdateTimeSeconds,
+	}));
+}
+
+export const solvedStats = new RequestState(filterSolved);
 export const ratingState = new RequestState();
-export const performanceState = new RequestState();
+export const performanceState = new RequestState(sortPerformance);
 
 class ChartColors {
 	current = $state.raw({});

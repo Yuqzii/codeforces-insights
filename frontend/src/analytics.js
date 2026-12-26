@@ -1,8 +1,16 @@
 import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from "./api.js";
 import {
-	problemState, recommendProblems, setRatingRange, startProblems,
+	problemState,
+	recommendProblems,
+	setRatingRangeForUser,
+	startProblems,
 } from "./recommendation.svelte.js";
-import { solvedStats, ratingState, performanceState } from "./chart-state.svelte.js";
+import {
+	performanceState,
+	ratingState,
+	solvedStats,
+	toPerformanceRequest,
+} from "./chart-state.svelte.js";
 import { user } from "./user.svelte.js";
 
 export async function updateAnalytics(handle, signal) {
@@ -14,8 +22,7 @@ export async function updateAnalytics(handle, signal) {
 
 	const userInfoTask = getUserInfo(handle, signal).then(info => {
 		user.succeed(info);
-
-		handleUserInfo(info);
+		setRatingRangeForUser(info.rating);
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
 		user.fail(err);
@@ -23,20 +30,24 @@ export async function updateAnalytics(handle, signal) {
 	});
 
 	const submissionTask = getSubmissions(handle, signal).then(submissions => {
-		const solved = filterSolved(submissions);
-		handleSolved(solved);
-
-		return solved;
+		solvedStats.succeed(submissions);
+		return solvedStats.data;
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
-
 		solvedStats.fail(err);
-
 		throw err;
 	});
 
 	getRatingHistory(handle, signal).then(ratings => {
-		handleRatingHistory(handle, ratings, signal);
+		ratingState.succeed(ratings);
+		performanceState.start();
+
+		return getPerformance(handle, toPerformanceRequest(ratings), signal).then(perf => {
+			performanceState.succeed(perf);
+		}).catch(err => {
+			if (err.name === "AbortError") return;
+			performanceState.fail(err);
+		});
 	}).catch(err => {
 		if (err.name === "AbortError") return;
 		ratingState.fail(err);
@@ -50,71 +61,4 @@ export async function updateAnalytics(handle, signal) {
 		problemState.reset(); // Never show the previous user's problems again.
 		problemState.fail(err);
 	});
-}
-
-function handleSolved(solved) {
-	solved.sort((a, b) => {
-		return a.creationTimeSeconds - b.creationTimeSeconds;
-	});
-
-	solvedStats.succeed(solved);
-}
-
-function handleRatingHistory(handle, ratings, signal) {
-	ratingState.succeed(ratings);
-	performanceState.start();
-
-	const perfRequestData = new Array();
-	ratings.forEach(rating => {
-		perfRequestData.push({
-			contestId: rating.contestId,
-			oldRating: rating.oldRating,
-			rank: rating.rank,
-			ratingUpdateTimeSeconds: rating.ratingUpdateTimeSeconds,
-		});
-	});
-
-	getPerformance(handle, perfRequestData, signal).then(perf => {
-		updatePerformance(perf)
-	}).catch(err => {
-		if (err.name === "AbortError") return;
-		performanceState.fail(err);
-	});
-}
-
-function handleUserInfo(userInfo) {
-	if (userInfo.rating === undefined) {
-		// Recommend low rated problems for user without rating.
-		setRatingRange(800, 1100);
-	} else {
-		const maxRatingDiff = 150;
-		const maxRating = Math.max(1100, userInfo.rating + maxRatingDiff); // Recommend at least [800, 1100]
-		setRatingRange(userInfo.rating - maxRatingDiff, maxRating);
-	}
-
-}
-
-function filterSolved(submissions) {
-	const solved = new Array();
-	submissions.forEach(sub => {
-		if (sub.verdict === "OK") {
-			sub.problemId = sub.contestId + sub.problem.index;
-			solved.push(sub);
-		}
-	});
-
-	solved.sort((a, b) => a.problemId.localeCompare(b.problemId));
-	const uniqueSolved = new Array();
-	solved.forEach(sub => {
-		if ((uniqueSolved.length == 0) || (sub.problemId != uniqueSolved.at(-1).problemId)) {
-			uniqueSolved.push(sub)
-		}
-	});
-	return uniqueSolved;
-}
-
-function updatePerformance(performance) {
-	performance.sort((a, b) => a.timestamp - b.timestamp);
-
-	performanceState.succeed(performance);
 }

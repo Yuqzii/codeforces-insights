@@ -2,6 +2,11 @@ export class RequestState {
 	data = $state.raw(null);
 	loading = $state(null);
 	error = $state(null);
+	#transform;
+
+	constructor(transform = data => data) {
+		this.#transform = transform;
+	}
 
 	start() {
 		this.loading = true;
@@ -9,7 +14,7 @@ export class RequestState {
 	}
 
 	succeed(data) {
-		this.data = data;
+		this.data = this.#transform(data);
 		this.loading = false;
 	}
 
