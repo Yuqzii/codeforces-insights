@@ -35,8 +35,12 @@ type ContestSeed struct {
 var eloWinProb = generateEloWinProb()
 
 func (s *ContestSeed) CalculatePerformance(rank, rating int) int {
-	perf := s.rankToRating(float64(rank), rating)
-	return perf
+	return rankToRating(float64(rank), func(r int) float64 { return s.get(r, rating) })
+}
+
+// Calculates performance for someone who is not one of the contestants the seed is based on.
+func (s *ContestSeed) CalculateOutsiderPerformance(rank int) int {
+	return rankToRating(float64(rank), s.getAll)
 }
 
 func generateEloWinProb() []float64 {
@@ -94,13 +98,12 @@ func CalculateSeed(contestants []codeforces.Contestant, contest *codeforces.Cont
 }
 
 // Uses binary search to find what rating gives rank targetRank.
-// @param rating Rating to exclude from expected rank calculation, rating of contestant we are calculating for.
-func (s *ContestSeed) rankToRating(targetRank float64, rating int) int {
+// @param expectedRank Returns the expected rank for a rating.
+func rankToRating(targetRank float64, expectedRank func(r int) float64) int {
 	l, r := 1, maxRating+ratingOffset
 	for l < r {
 		mid := (l + r) / 2
-		expectedRank := s.get(mid-ratingOffset, rating)
-		if expectedRank > targetRank {
+		if expectedRank(mid-ratingOffset) > targetRank {
 			// Rating mid gives too high rank
 			l = mid + 1
 		} else {
@@ -115,5 +118,10 @@ func (s *ContestSeed) rankToRating(targetRank float64, rating int) int {
 
 // Returns expected rank for rating r, excluding one contestant with rating exclude.
 func (s *ContestSeed) get(r, exclude int) float64 {
-	return s.seed[r+ratingRange+ratingOffset] - eloWinProb[r-exclude+ratingRange]
+	return s.getAll(r) - eloWinProb[r-exclude+ratingRange]
+}
+
+// Returns expected rank for rating r against all contestants.
+func (s *ContestSeed) getAll(r int) float64 {
+	return s.seed[r+ratingRange+ratingOffset]
 }

@@ -8,6 +8,7 @@ import (
 	"slices"
 
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
+	"github.com/yuqzii/codeforces-insights/internal/stats"
 )
 
 type SubmissionsProvider interface {
@@ -18,15 +19,26 @@ type ContestsProvider interface {
 	ContestsWithIDs(ctx context.Context, ids []int) ([]codeforces.Contest, error)
 }
 
+type ResultsProvider interface {
+	GetContestResults(ctx context.Context, id int) (
+		[]codeforces.Contestant, *codeforces.Contest, error)
+}
+
 type VirtualTracker struct {
 	subs     SubmissionsProvider
 	contests ContestsProvider
+	results  ResultsProvider
 }
 
-func NewTracker(subsProvider SubmissionsProvider, contestProvider ContestsProvider) *VirtualTracker {
+func NewTracker(
+	subsProvider SubmissionsProvider,
+	contestProvider ContestsProvider,
+	resultsProvider ResultsProvider,
+) *VirtualTracker {
 	return &VirtualTracker{
 		subs:     subsProvider,
 		contests: contestProvider,
+		results:  resultsProvider,
 	}
 }
 
@@ -36,17 +48,77 @@ type VirtualCalculationData struct {
 	penalty   int // Only useful for ICPC type contests.
 }
 
+type VirtualPerformance struct {
+	contestID   int
+	performance int
+}
+
 var (
 	ErrUnknownContestType    = errors.New("unknown contest type")
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
 )
 
+// Calculates the user's performance in each of their virtual contests. Contests where no
+// contestant has a known score are left out, as the user can't be ranked in them.
+func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle string) (
+	[]VirtualPerformance, error,
+) {
+	virtuals, err := vt.findVirtualContests(ctx, handle)
+	if err != nil {
+		return nil, fmt.Errorf("checking virtual contests: %w", err)
+	}
+
+	perfs := make([]VirtualPerformance, 0, len(virtuals))
+	for _, data := range virtuals {
+		// TODO: Currently this runs two db queries per virtual contest.
+		// It would be better to have more specialised queries returning less data,
+		// such that we could have only a couple queries returning all the data for every contest.
+		contestants, contest, err := vt.results.GetContestResults(ctx, data.contestID)
+		if err != nil {
+			return nil, fmt.Errorf("getting results for contest %d: %w", data.contestID, err)
+		}
+
+		rank, ok := virtualRank(data, contestants)
+		if !ok {
+			log.Printf("skipping virtual contest %d: no known scores\n", data.contestID)
+			continue
+		}
+
+		seed := stats.CalculateSeed(contestants, contest)
+		perfs = append(perfs, VirtualPerformance{
+			contestID:   data.contestID,
+			performance: seed.CalculateOutsiderPerformance(rank),
+		})
+	}
+
+	return perfs, nil
+}
+
+// Finds the best rank among the contestants that the virtual participant ties or beats.
+// Contestants with unknown scores are ignored, but the stored ranks still account for them.
+// Returns false if no contestant has a known score.
+func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (int, bool) {
+	rank, ok := len(contestants)+1, false
+	points := float64(data.points)
+	for i := range contestants {
+		c := &contestants[i]
+		if c.Points == nil || c.Penalty == nil {
+			continue
+		}
+		ok = true
+		if points > *c.Points || (points == *c.Points && data.penalty <= *c.Penalty) {
+			rank = min(rank, c.Rank)
+		}
+	}
+	return rank, ok
+}
+
 // Finds all the times the user has participated in a virtual contest and made at least one
 // submission, along with the data necessary for calculating their final rank.
-func (v *VirtualTracker) CheckVirtualContests(ctx context.Context, handle string) (
+func (vt *VirtualTracker) findVirtualContests(ctx context.Context, handle string) (
 	[]*VirtualCalculationData, error,
 ) {
-	allSubs, err := v.subs.GetSubmissions(ctx, handle)
+	allSubs, err := vt.subs.GetSubmissions(ctx, handle)
 	if err != nil {
 		return nil, fmt.Errorf("getting submissions: %w", err)
 	}
@@ -65,7 +137,7 @@ func (v *VirtualTracker) CheckVirtualContests(ctx context.Context, handle string
 		contestIDs = append(contestIDs, id)
 	}
 
-	contests, err := v.contests.ContestsWithIDs(ctx, contestIDs)
+	contests, err := vt.contests.ContestsWithIDs(ctx, contestIDs)
 	if err != nil {
 		return nil, fmt.Errorf("getting contests with ids: %w", err)
 	}

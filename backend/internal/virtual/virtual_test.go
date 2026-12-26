@@ -159,7 +159,7 @@ func TestCheckVirtualContests(t *testing.T) {
 			}, nil
 		})
 
-		got, err := NewTracker(subs, contests).CheckVirtualContests(t.Context(), "tourist")
+		got, err := NewTracker(subs, contests, nil).CheckVirtualContests(t.Context(), "tourist")
 		require.NoError(t, err)
 		assert.Equal(t, []*VirtualCalculationData{
 			{contestID: 1, points: 960},
@@ -186,7 +186,7 @@ func TestCheckVirtualContests(t *testing.T) {
 				return []codeforces.Contest{contest(1, "")}, test.contestsErr
 			})
 
-			got, err := NewTracker(subs, contests).CheckVirtualContests(t.Context(), "tourist")
+			got, err := NewTracker(subs, contests, nil).CheckVirtualContests(t.Context(), "tourist")
 			assert.ErrorIs(t, err, test.want)
 			assert.Nil(t, got)
 		})
