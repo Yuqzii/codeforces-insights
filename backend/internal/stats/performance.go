@@ -54,6 +54,16 @@ func (s *ContestSeed) CalculateOutsiderPerformance(rank int) int {
 	return rankToRating(float64(rank), s.getAll)
 }
 
+// Calculates the rating delta for a contestant in the contest, using rating as their rating before
+// the contest while excluding their official oldRating from the seed.
+// @param rank The worst rank among everyone with the same score, which Codeforces uses for deltas.
+// @param rating Rating before the contest to calculate the delta from.
+// @param oldRating The contestant's official rating in the contest, excluded from the seed.
+// @param inc The constant added to all deltas in the contest, see EstimateInc.
+func (s *ContestSeed) CalculateRatingDelta(rank, rating, oldRating, inc int) int {
+	return rawRatingDelta(rank, rating, func(r int) float64 { return s.get(r, oldRating) }) + inc
+}
+
 // Calculates the rating delta for someone who is not one of the contestants the seed is based on.
 // @param rank The worst rank among everyone with the same score, which Codeforces uses for deltas.
 // @param rating Rating before the contest, should be InitialRating for unrated users.

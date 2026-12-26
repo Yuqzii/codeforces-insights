@@ -59,11 +59,12 @@ type VirtualCalculationData struct {
 }
 
 type VirtualPerformance struct {
-	ContestID     int `json:"contestId"`
-	Performance   int `json:"performance"`
-	RatingDelta   int `json:"ratingDelta"`
-	VirtualRating int `json:"virtualRating"` // Rating after the contest.
-	Timestamp     int `json:"timestamp"`     // When the user started the contest.
+	ContestID     int  `json:"contestId"`
+	Performance   int  `json:"performance"`
+	RatingDelta   int  `json:"ratingDelta"`
+	VirtualRating int  `json:"virtualRating"` // Rating after the contest.
+	Timestamp     int  `json:"timestamp"`     // Start time for virtual, rating update time for official.
+	IsVirtual     bool `json:"isVirtual"`
 }
 
 var (
@@ -71,10 +72,11 @@ var (
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
 )
 
-// Calculates the user's performance and rating delta in each of their virtual contests, sorted by
-// when they were started. Each delta is based on the virtual rating after the previous contest,
-// which is reset to the user's official rating whenever that changes.
-// Contests where no contestant has a known score are left out, as the user can't be ranked in them.
+// Calculates the user's performance and virtual rating timeline starting from their first virtual
+// contest, including subsequent official contests in chronological order. The timeline starts from
+// the user's official rating right before their first virtual contest (or stats.InitialRating if
+// unrated), and each contest's delta is calculated from the running virtual rating.
+// Virtual contests where no contestant has a known score are left out, as the user can't be ranked.
 func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle string) (
 	[]VirtualPerformance, error,
 ) {
@@ -96,7 +98,16 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 	rating := stats.InitialRating
 	for _, data := range virtuals {
 		for len(official) > 0 && official[0].Timestamp <= data.startTime {
-			rating = official[0].NewRating
+			if len(perfs) == 0 {
+				rating = official[0].NewRating
+			} else {
+				perf, err := vt.officialPerformance(ctx, official[0], rating)
+				if err != nil {
+					return nil, err
+				}
+				rating = perf.VirtualRating
+				perfs = append(perfs, perf)
+			}
 			official = official[1:]
 		}
 
@@ -124,21 +135,63 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 			RatingDelta:   delta,
 			VirtualRating: rating,
 			Timestamp:     data.startTime,
+			IsVirtual:     true,
 		})
+	}
+
+	if len(perfs) > 0 {
+		for _, off := range official {
+			perf, err := vt.officialPerformance(ctx, off, rating)
+			if err != nil {
+				return nil, err
+			}
+			rating = perf.VirtualRating
+			perfs = append(perfs, perf)
+		}
 	}
 
 	return perfs, nil
 }
 
+func (vt *VirtualTracker) officialPerformance(
+	ctx context.Context, off codeforces.RatingChange, rating int,
+) (VirtualPerformance, error) {
+	contestants, contest, err := vt.results.GetContestResults(ctx, off.ContestID)
+	if err != nil {
+		return VirtualPerformance{}, fmt.Errorf("getting results for contest %d: %w", off.ContestID, err)
+	}
+
+	tied := 0
+	for i := range contestants {
+		if contestants[i].Rank == off.Rank {
+			tied++
+		}
+	}
+	worstRank := off.Rank + max(tied-1, 0)
+
+	seed := stats.CalculateSeed(contestants, contest)
+	inc := seed.EstimateInc(contestants)
+	delta := seed.CalculateRatingDelta(worstRank, rating, off.OldRating, inc)
+	return VirtualPerformance{
+		ContestID:     off.ContestID,
+		Performance:   seed.CalculatePerformance(off.Rank, off.OldRating),
+		RatingDelta:   delta,
+		VirtualRating: rating + delta,
+		Timestamp:     off.Timestamp,
+		IsVirtual:     false,
+	}, nil
+}
+
 // Finds the best and worst rank among everyone with the same score as the virtual participant,
 // themself included. Codeforces displays the best rank, but calculates deltas from the worst.
-// Contestants with unknown scores are ignored, but the stored ranks still account for them.
-// Returns false if no contestant has a known score.
+// Contestants with unknown scores are ignored when comparing scores, while stored ranks still
+// account for them. Returns false if no contestant has a known score.
 func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (
 	best, worst int, ok bool,
 ) {
 	best, worst = len(contestants)+1, len(contestants)+1
 	points := float64(data.points)
+	tiedRank := 0
 	for i := range contestants {
 		c := &contestants[i]
 		if c.Points == nil || c.Penalty == nil {
@@ -150,9 +203,20 @@ func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contesta
 		if diff >= 0 {
 			best = min(best, c.Rank)
 		}
-		if diff > 0 {
+		if diff == 0 {
+			tiedRank = c.Rank
+		} else if diff > 0 {
 			worst = min(worst, c.Rank)
 		}
+	}
+	if tiedRank > 0 {
+		tied := 0
+		for i := range contestants {
+			if contestants[i].Rank == tiedRank {
+				tied++
+			}
+		}
+		worst = min(worst, tiedRank+tied)
 	}
 	return best, worst, ok
 }
