@@ -1,5 +1,6 @@
 <script>
 	import { tick, onMount } from "svelte";
+	import { loadSession, readLoginResult } from "./auth.svelte.js";
 	import { search } from "./search-state.svelte.js";
 	import { searchFromURL, searchUser } from "./search.js";
 	import AnalyticsSection from "./components/AnalyticsSection.svelte";
@@ -16,10 +17,17 @@
 		main.scrollIntoView({ behavior: "smooth" });
 	}
 
-	onMount(() => searchFromURL(reveal));
+	onMount(() => {
+		readLoginResult();
+		loadSession();
+		searchFromURL(reveal);
+	});
 </script>
 
-<NavBar onSearch={(handle) => searchUser(handle)} />
+<NavBar
+	onSearch={(handle) => searchUser(handle)}
+	onProfile={(handle) => searchUser(handle, reveal)}
+/>
 <Hero onSearch={(handle) => searchUser(handle, reveal)} />
 
 {#if search.revealed}
