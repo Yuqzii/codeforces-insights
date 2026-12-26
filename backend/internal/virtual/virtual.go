@@ -182,7 +182,7 @@ func subsToData(contest *codeforces.Contest, subs []*codeforces.Submission) (
 
 		switch contest.Type {
 		case codeforces.ContestTypeCF:
-			data.points += scoreCF(probSubs, contest.Duration)
+			data.points += scoreCF(probSubs, cmp.Or(contest.ScoringDuration, contest.Duration))
 		case codeforces.ContestTypeICPC:
 			points, penalty := scoreICPC(probSubs, icpcAttemptPenalty(contest))
 			data.points += points

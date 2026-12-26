@@ -6,22 +6,30 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"math"
 	"net/url"
 	"regexp"
 	"strconv"
 	"time"
 )
 
+type ProblemResult struct {
+	Points                    float64 `json:"points"`
+	RejectedAttemptCount      int     `json:"rejectedAttemptCount"`
+	BestSubmissionTimeSeconds int     `json:"bestSubmissionTimeSeconds"`
+}
+
 type Contestant struct {
-	Rank          int
-	ContestID     int
-	Penalty       *int // nil if unknown.
-	OldRating     int
-	NewRating     int
-	ID            uint64
-	Points        *float64 // nil if unknown.
-	Type          string
-	MemberHandles []string
+	Rank           int
+	ContestID      int
+	Penalty        *int // nil if unknown.
+	OldRating      int
+	NewRating      int
+	ID             uint64
+	Points         *float64 // nil if unknown.
+	Type           string
+	MemberHandles  []string
+	ProblemResults []ProblemResult
 }
 
 // ContestType is the scoring system used by a contest.
@@ -34,13 +42,14 @@ const (
 )
 
 type Contest struct {
-	ID        int         `json:"id"`
-	Div       int         `db:"div"`
-	Duration  int         `json:"durationSeconds"`
-	StartTime time.Time   `json:"startTime"`
-	Name      string      `json:"name"`
-	Phase     string      `json:"phase"`
-	Type      ContestType `json:"type"`
+	ID              int
+	Div             int `db:"div"`
+	Duration        int
+	ScoringDuration int // Duration used for CF point decay, inferred from standings.
+	StartTime       time.Time
+	Name            string
+	Phase           string
+	Type            ContestType
 }
 
 type Standings struct {
@@ -142,12 +151,76 @@ func MergeRatingsWithStandings(ratings []RatingChange, standings []Contestant) [
 	return contestants
 }
 
+// Infers the contest duration in seconds used for CF problem point decay from the standings.
+// Extended CF rounds often keep their original scoring clock, so durationSeconds alone can be
+// too large. Returns 0 if the scoring duration cannot be inferred.
+func (s *Standings) InferScoringDuration() int {
+	if s.Contest.Type != "" && s.Contest.Type != ContestTypeCF {
+		return 0
+	}
+
+	minDur, maxDur := 0, math.MaxInt
+	found := false
+
+	for i := range s.Contestants {
+		results := s.Contestants[i].ProblemResults
+		if len(results) != len(s.Problems) {
+			continue
+		}
+		for j, pr := range results {
+			lo, hi, ok := scoringDurationBounds(int(s.Problems[j].Points), pr)
+			if !ok {
+				continue
+			}
+			minDur = max(minDur, lo)
+			maxDur = min(maxDur, hi)
+			found = true
+		}
+	}
+
+	if !found || minDur > maxDur {
+		return 0
+	}
+	if s.Contest.Duration >= minDur && s.Contest.Duration <= maxDur {
+		return s.Contest.Duration
+	}
+	if wholeMinute := (maxDur / 60) * 60; wholeMinute >= minDur {
+		return wholeMinute
+	}
+	return maxDur
+}
+
+// Returns the inclusive [min, max] scoring duration in seconds consistent with a single CF
+// problem result, or ok=false if the result cannot constrain it.
+func scoringDurationBounds(maxPoints int, pr ProblemResult) (minDur, maxDur int, ok bool) {
+	if maxPoints <= 0 || pr.Points <= 0 || pr.BestSubmissionTimeSeconds < 60 {
+		return 0, 0, false
+	}
+	if pr.Points <= float64(maxPoints*3/10) {
+		return 0, 0, false
+	}
+
+	decay := maxPoints - int(pr.Points) - 50*pr.RejectedAttemptCount
+	if decay <= 0 {
+		return 0, 0, false
+	}
+
+	minutes := pr.BestSubmissionTimeSeconds / 60
+	// CF decay is floor(maxPoints * minutes * 7200 / (250 * D)), so:
+	//   250 * D * decay <= maxPoints * minutes * 7200 < 250 * D * (decay + 1)
+	scaled := int64(maxPoints) * int64(minutes) * 7200
+	minDur = int(scaled/(250*int64(decay+1))) + 1
+	maxDur = int(scaled / (250 * int64(decay)))
+	return minDur, maxDur, minDur <= maxDur
+}
+
 func (c *Contestant) UnmarshalJSON(data []byte) error {
 	type rawContestant struct {
-		Rank    int     `json:"rank"`
-		Points  float64 `json:"points"`
-		Penalty int     `json:"penalty"`
-		Party   struct {
+		Rank           int             `json:"rank"`
+		Points         float64         `json:"points"`
+		Penalty        int             `json:"penalty"`
+		ProblemResults []ProblemResult `json:"problemResults"`
+		Party          struct {
 			ParticipantID   uint64 `json:"participantId"`
 			ParticipantType string `json:"participantType"`
 			Members         []struct {
@@ -166,6 +239,7 @@ func (c *Contestant) UnmarshalJSON(data []byte) error {
 	c.Penalty = &raw.Penalty
 	c.ID = raw.Party.ParticipantID
 	c.Type = raw.Party.ParticipantType
+	c.ProblemResults = raw.ProblemResults
 
 	for _, member := range raw.Party.Members {
 		c.MemberHandles = append(c.MemberHandles, member.Handle)

@@ -29,13 +29,14 @@ func TestSubsToData(t *testing.T) {
 	}
 
 	tests := []struct {
-		name        string
-		contestType codeforces.ContestType
-		startTime   time.Time
-		duration    int
-		subs        []*codeforces.Submission
-		points      float32
-		penalty     int
+		name            string
+		contestType     codeforces.ContestType
+		startTime       time.Time
+		duration        int
+		scoringDuration int
+		subs            []*codeforces.Submission
+		points          float32
+		penalty         int
 	}{
 		{
 			name: "no submissions", contestType: codeforces.ContestTypeCF, duration: 7200,
@@ -52,6 +53,11 @@ func TestSubsToData(t *testing.T) {
 			duration: 10800,
 			subs:     []*codeforces.Submission{sub(1, "A", "OK", 5, 10)},
 			points:   494,
+		}, {
+			name: "CF extended round uses scoring duration", contestType: codeforces.ContestTypeCF,
+			duration: 8100, scoringDuration: 7200,
+			subs:   []*codeforces.Submission{sub(1, "A", "OK", 50, 10)},
+			points: 400,
 		}, {
 			name: "CF attempts", contestType: codeforces.ContestTypeCF, duration: 7200,
 			subs: []*codeforces.Submission{
@@ -124,7 +130,8 @@ func TestSubsToData(t *testing.T) {
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
 			contest := &codeforces.Contest{
-				ID: 1, StartTime: test.startTime, Duration: test.duration, Type: test.contestType,
+				ID: 1, StartTime: test.startTime, Duration: test.duration,
+				ScoringDuration: test.scoringDuration, Type: test.contestType,
 			}
 			got, err := subsToData(contest, test.subs)
 			require.NoError(t, err)

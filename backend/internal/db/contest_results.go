@@ -69,16 +69,16 @@ func (db *db) GetContestResultsTx(ctx context.Context, q Querier, id int, idIsIn
 	var query string
 	if idIsInternal {
 		query = `
-			SELECT name, start_time, duration, COALESCE(type, ''), contest_id, id
+			SELECT name, start_time, duration, COALESCE(scoring_duration, 0), COALESCE(type, ''), contest_id, id
 			FROM contests WHERE id=$1`
 	} else {
 		query = `
-			SELECT name, start_time, duration, COALESCE(type, ''), contest_id, id
+			SELECT name, start_time, duration, COALESCE(scoring_duration, 0), COALESCE(type, ''), contest_id, id
 			FROM contests WHERE contest_id=$1`
 	}
 
 	err := q.QueryRow(ctx, query, id).Scan(
-		&contest.Name, &contest.StartTime, &contest.Duration, &contest.Type, &contest.ID, &internalID)
+		&contest.Name, &contest.StartTime, &contest.Duration, &contest.ScoringDuration, &contest.Type, &contest.ID, &internalID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, ErrContestNotStored

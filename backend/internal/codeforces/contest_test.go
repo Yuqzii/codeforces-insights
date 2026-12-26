@@ -136,3 +136,90 @@ func TestMergeRatingsWithStandings(t *testing.T) {
 		})
 	}
 }
+
+func TestInferScoringDuration(t *testing.T) {
+	tests := []struct {
+		name      string
+		standings Standings
+		want      int
+	}{
+		{
+			name: "extended 2h round running 2h15m keeps 2h clock",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeCF, Duration: 8100},
+				Problems: []Problem{{Index: "D", Points: 2000}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{{Points: 1592, BestSubmissionTimeSeconds: 51 * 60}}},
+					{ProblemResults: []ProblemResult{{Points: 1212, RejectedAttemptCount: 2, BestSubmissionTimeSeconds: 86 * 60}}},
+				},
+			},
+			want: 7200,
+		},
+		{
+			name: "extended 3h round running 3h15m keeps 3h clock",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeCF, Duration: 11700},
+				Problems: []Problem{{Index: "D", Points: 2500}, {Index: "E", Points: 1750}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{
+						{Points: 2200, BestSubmissionTimeSeconds: 45 * 60},
+						{Points: 1116, BestSubmissionTimeSeconds: 136 * 60},
+					}},
+				},
+			},
+			want: 10800,
+		},
+		{
+			name: "normal round keeps contest duration",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeCF, Duration: 9000},
+				Problems: []Problem{{Index: "A", Points: 750}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{{Points: 712, BestSubmissionTimeSeconds: 16 * 60}}},
+				},
+			},
+			want: 9000,
+		},
+		{
+			name: "ignores 30% minimum floor scores",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeCF, Duration: 8100},
+				Problems: []Problem{{Index: "A", Points: 500}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{{Points: 150, RejectedAttemptCount: 3, BestSubmissionTimeSeconds: 120 * 60}}},
+					{ProblemResults: []ProblemResult{{Points: 320, BestSubmissionTimeSeconds: 90 * 60}}},
+				},
+			},
+			want: 7200,
+		},
+		{
+			name: "returns 0 for inconsistent samples",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeCF, Duration: 9000},
+				Problems: []Problem{{Index: "A", Points: 1000}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{{Points: 600, BestSubmissionTimeSeconds: 100 * 60}}},
+					{ProblemResults: []ProblemResult{{Points: 700, BestSubmissionTimeSeconds: 100 * 60}}},
+				},
+			},
+			want: 0,
+		},
+		{
+			name: "returns 0 for non-CF contests",
+			standings: Standings{
+				Contest:  Contest{Type: ContestTypeICPC, Duration: 7200},
+				Problems: []Problem{{Index: "A", Points: 500}},
+				Contestants: []Contestant{
+					{ProblemResults: []ProblemResult{{Points: 480, BestSubmissionTimeSeconds: 10 * 60}}},
+				},
+			},
+			want: 0,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			assert.Equal(t, test.want, test.standings.InferScoringDuration())
+		})
+	}
+}
