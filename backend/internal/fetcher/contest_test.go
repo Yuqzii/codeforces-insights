@@ -132,7 +132,7 @@ func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 	contest := codeforces.Contest{ID: 23}
 	standings := &codeforces.Standings{
 		Contestants: []codeforces.Contestant{
-			{Rank: 2, Points: 500, MemberHandles: []string{"tourist"}},
+			{Rank: 2, Points: new(500.0), MemberHandles: []string{"tourist"}},
 		},
 		Problems: []codeforces.Problem{{ContestID: 23, Index: "A", Points: 500}},
 	}
@@ -161,7 +161,7 @@ func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 			require.Same(t, q, gotQ)
 			require.Equal(t, 42, id)
 			require.Equal(t, []codeforces.Contestant{{
-				Rank: 1, Points: 500, OldRating: 1600, NewRating: 1700, MemberHandles: []string{"tourist"},
+				Rank: 1, Points: new(500.0), OldRating: 1600, NewRating: 1700, MemberHandles: []string{"tourist"},
 			}}, rows)
 			return nil
 		},

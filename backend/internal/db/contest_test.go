@@ -122,6 +122,42 @@ func TestContestsExists(t *testing.T) {
 	})
 }
 
+func TestContestsWithIDs(t *testing.T) {
+	ctx := context.Background()
+	mock, db := setupMockDB(t)
+
+	const query = `SELECT .+ FROM contests WHERE contest_id = ANY\(\$1\)`
+	columns := []string{"contest_id", "name", "start_time", "duration", "div", "type"}
+	start := time.Date(2025, 3, 10, 0, 0, 0, 0, time.UTC)
+
+	t.Run("Returns stored contests", func(t *testing.T) {
+		input := []int{1, 2, 3}
+		want := []codeforces.Contest{
+			{ID: 1, Name: "Round (Div. 2)", StartTime: start, Duration: 7200, Div: 2,
+				Type: codeforces.ContestTypeCF},
+			{ID: 3, Name: "Mock Contest", StartTime: start, Duration: 9000},
+		}
+		rows := pgxmock.NewRows(columns)
+		for _, c := range want {
+			rows.AddRow(c.ID, c.Name, c.StartTime, c.Duration, c.Div, c.Type)
+		}
+		mock.ExpectQuery(query).WithArgs(input).WillReturnRows(rows)
+
+		contests, err := db.ContestsWithIDs(ctx, input)
+		assert.NoError(t, err)
+		assert.Equal(t, want, contests)
+	})
+
+	t.Run("Query error", func(t *testing.T) {
+		input := []int{10, 20}
+		mock.ExpectQuery(query).WithArgs(input).WillReturnError(errors.New("query failed"))
+
+		contests, err := db.ContestsWithIDs(ctx, input)
+		assert.Error(t, err)
+		assert.Nil(t, contests)
+	})
+}
+
 func TestUpsertContestsTx(t *testing.T) {
 	ctx := context.Background()
 	mock, db := setupMockDB(t)
@@ -131,12 +167,13 @@ func TestUpsertContestsTx(t *testing.T) {
 		Name:      "Mock Contest",
 		StartTime: time.Date(2025, 3, 10, 0, 0, 0, 0, time.UTC),
 		Duration:  7200,
+		Type:      codeforces.ContestTypeICPC,
 	}
 
 	t.Run("Successful upsert", func(t *testing.T) {
 		rows := pgxmock.NewRows([]string{"id"}).AddRow(42)
 		mock.ExpectQuery(`INSERT INTO contests`).
-			WithArgs(c.ID, c.Name, c.StartTime, c.Duration, c.Div).
+			WithArgs(c.ID, c.Name, c.StartTime, c.Duration, c.Div, c.Type).
 			WillReturnRows(rows)
 
 		id, err := db.UpsertContestTx(ctx, mock, c)
@@ -146,7 +183,7 @@ func TestUpsertContestsTx(t *testing.T) {
 
 	t.Run("Query error", func(t *testing.T) {
 		mock.ExpectQuery(`INSERT INTO contests`).
-			WithArgs(c.ID, c.Name, c.StartTime, c.Duration, c.Div).
+			WithArgs(c.ID, c.Name, c.StartTime, c.Duration, c.Div, c.Type).
 			WillReturnError(errors.New("insert failed"))
 
 		_, err := db.UpsertContestTx(ctx, mock, c)

@@ -64,7 +64,7 @@ func TestObjectResultEndpoints(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, &Standings{
 		Contestants: []Contestant{{
-			Rank: 1, Points: 3.5, Penalty: 4, ID: 42, Type: "CONTESTANT",
+			Rank: 1, Points: new(3.5), Penalty: new(4), ID: 42, Type: "CONTESTANT",
 			MemberHandles: []string{"a"},
 		}},
 		Contest: Contest{

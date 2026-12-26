@@ -22,7 +22,8 @@ func TestUnmarshalContest(t *testing.T) {
 				"name": "Test Contest",
 				"startTimeSeconds": 1770984000,
 				"durationSeconds": 7200,
-				"phase": "FINISHED"
+				"phase": "FINISHED",
+				"type": "ICPC"
 			}`,
 			want: Contest{
 				ID:        2067,
@@ -30,6 +31,7 @@ func TestUnmarshalContest(t *testing.T) {
 				StartTime: time.Date(2026, time.February, 13, 12, 0, 0, 0, time.UTC),
 				Duration:  7200,
 				Phase:     "FINISHED",
+				Type:      ContestTypeICPC,
 			},
 		}, {
 			name: "single div",
@@ -82,10 +84,10 @@ func TestMergeRatingsWithStandings(t *testing.T) {
 				{Handle: "c", Rank: 3, OldRating: 0, NewRating: 350},
 			},
 			standings: []Contestant{
-				{Rank: 1, Points: 5, MemberHandles: []string{"b"}},
+				{Rank: 1, Points: new(5.0), MemberHandles: []string{"b"}},
 			},
 			want: []Contestant{
-				{Rank: 2, OldRating: 1400, NewRating: 1410, Points: 5, MemberHandles: []string{"b"}},
+				{Rank: 2, OldRating: 1400, NewRating: 1410, Points: new(5.0), MemberHandles: []string{"b"}},
 				{Rank: 1, OldRating: 1500, NewRating: 1550, MemberHandles: []string{"a"}},
 				{Rank: 3, OldRating: 0, NewRating: 350, MemberHandles: []string{"c"}},
 			},
@@ -95,11 +97,11 @@ func TestMergeRatingsWithStandings(t *testing.T) {
 				{Handle: "b", Rank: 1, OldRating: 1400, NewRating: 1450},
 			},
 			standings: []Contestant{
-				{Rank: 1, Points: 6, MemberHandles: []string{"a"}},
-				{Rank: 2, Points: 5, MemberHandles: []string{"b"}},
+				{Rank: 1, Points: new(6.0), MemberHandles: []string{"a"}},
+				{Rank: 2, Points: new(5.0), MemberHandles: []string{"b"}},
 			},
 			want: []Contestant{
-				{Rank: 1, OldRating: 1400, NewRating: 1450, Points: 5, MemberHandles: []string{"b"}},
+				{Rank: 1, OldRating: 1400, NewRating: 1450, Points: new(5.0), MemberHandles: []string{"b"}},
 			},
 		}, {
 			name: "team uses highest rated member",
@@ -108,10 +110,10 @@ func TestMergeRatingsWithStandings(t *testing.T) {
 				{Handle: "b", Rank: 1, OldRating: 1900, NewRating: 1920},
 			},
 			standings: []Contestant{
-				{Rank: 1, Points: 5, MemberHandles: []string{"a", "b"}},
+				{Rank: 1, Points: new(5.0), MemberHandles: []string{"a", "b"}},
 			},
 			want: []Contestant{
-				{Rank: 1, OldRating: 1900, NewRating: 1920, Points: 5, MemberHandles: []string{"a", "b"}},
+				{Rank: 1, OldRating: 1900, NewRating: 1920, Points: new(5.0), MemberHandles: []string{"a", "b"}},
 			},
 		}, {
 			name: "negative rating",
@@ -119,10 +121,10 @@ func TestMergeRatingsWithStandings(t *testing.T) {
 				{Handle: "a", Rank: 1, OldRating: -30, NewRating: 20},
 			},
 			standings: []Contestant{
-				{Rank: 1, Points: 1, MemberHandles: []string{"a"}},
+				{Rank: 1, Points: new(1.0), MemberHandles: []string{"a"}},
 			},
 			want: []Contestant{
-				{Rank: 1, OldRating: -30, NewRating: 20, Points: 1, MemberHandles: []string{"a"}},
+				{Rank: 1, OldRating: -30, NewRating: 20, Points: new(1.0), MemberHandles: []string{"a"}},
 			},
 		},
 	}

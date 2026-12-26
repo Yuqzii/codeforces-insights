@@ -12,12 +12,19 @@ import (
 
 func TestGetContestResultsFromHandle(t *testing.T) {
 	ctx := context.Background()
-	columns := []string{"rank", "old_rating", "new_rating", "points", "id", "contest_id", "handles"}
+	columns := []string{"rank", "old_rating", "new_rating", "points", "penalty", "id",
+		"contest_id", "handles"}
 
 	tests := []struct {
 		name string
 		want []codeforces.Contestant
 	}{
+		{
+			name: "unknown score",
+			want: []codeforces.Contestant{
+				{Rank: 1, ID: 10, ContestID: 100, MemberHandles: []string{"tourist"}},
+			},
+		},
 		{
 			name: "one result",
 			want: []codeforces.Contestant{
@@ -25,7 +32,7 @@ func TestGetContestResultsFromHandle(t *testing.T) {
 					Rank:          1,
 					OldRating:     2100,
 					NewRating:     2200,
-					Points:        3400,
+					Points:        new(3400.0),
 					ID:            10,
 					ContestID:     100,
 					MemberHandles: []string{"tourist"},
@@ -39,7 +46,7 @@ func TestGetContestResultsFromHandle(t *testing.T) {
 					Rank:          1,
 					OldRating:     2100,
 					NewRating:     2200,
-					Points:        3400,
+					Points:        new(3400.0),
 					ID:            10,
 					ContestID:     100,
 					MemberHandles: []string{"tourist"},
@@ -48,7 +55,8 @@ func TestGetContestResultsFromHandle(t *testing.T) {
 					Rank:          2,
 					OldRating:     2200,
 					NewRating:     2250,
-					Points:        3200,
+					Points:        new(3200.0),
+					Penalty:       new(120),
 					ID:            20,
 					ContestID:     200,
 					MemberHandles: []string{"tourist", "teammate"},
@@ -67,6 +75,7 @@ func TestGetContestResultsFromHandle(t *testing.T) {
 					contestant.OldRating,
 					contestant.NewRating,
 					contestant.Points,
+					contestant.Penalty,
 					contestant.ID,
 					contestant.ContestID,
 					contestant.MemberHandles,
@@ -105,21 +114,21 @@ func TestInsertContestResultsTx(t *testing.T) {
 			Rank:          1,
 			OldRating:     1337,
 			NewRating:     1600,
-			Points:        3400,
+			Points:        new(3400.0),
 			MemberHandles: []string{"julian"},
 		},
 		{
 			Rank:          2,
 			OldRating:     1400,
 			NewRating:     1450,
-			Points:        3350,
+			Points:        new(3350.0),
+			Penalty:       new(75),
 			MemberHandles: []string{"martin, marius"},
 		},
 		{
 			Rank:          3,
 			OldRating:     1248,
 			NewRating:     1150,
-			Points:        2500,
 			MemberHandles: []string{"gru"},
 		},
 	}
@@ -130,7 +139,7 @@ func TestInsertContestResultsTx(t *testing.T) {
 
 		for _, c := range contestants {
 			eb.ExpectExec(`WITH new_result AS .* INSERT INTO contest_result_handles`).
-				WithArgs(id, c.Rank, c.OldRating, c.NewRating, c.Points, c.MemberHandles).
+				WithArgs(id, c.Rank, c.OldRating, c.NewRating, c.Points, c.Penalty, c.MemberHandles).
 				WillReturnResult(pgxmock.NewResult("INSERT", 1))
 		}
 
@@ -147,7 +156,7 @@ func TestInsertContestResultsTx(t *testing.T) {
 		id := 700
 		for _, c := range contestants {
 			eb.ExpectExec(`.*`).
-				WithArgs(id, c.Rank, c.OldRating, c.NewRating, c.Points, c.MemberHandles).
+				WithArgs(id, c.Rank, c.OldRating, c.NewRating, c.Points, c.Penalty, c.MemberHandles).
 				WillReturnResult(pgxmock.NewResult("INSERT", 1))
 
 		}

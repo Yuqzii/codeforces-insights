@@ -15,22 +15,32 @@ import (
 type Contestant struct {
 	Rank          int
 	ContestID     int
-	Penalty       int
+	Penalty       *int // nil if unknown.
 	OldRating     int
 	NewRating     int
 	ID            uint64
-	Points        float64
+	Points        *float64 // nil if unknown.
 	Type          string
 	MemberHandles []string
 }
 
+// ContestType is the scoring system used by a contest.
+type ContestType string
+
+const (
+	ContestTypeCF   ContestType = "CF"
+	ContestTypeICPC ContestType = "ICPC"
+	ContestTypeIOI  ContestType = "IOI"
+)
+
 type Contest struct {
-	ID        int       `json:"id"`
-	Div       int       `db:"div"`
-	Duration  int       `json:"durationSeconds"`
-	StartTime time.Time `json:"startTime"`
-	Name      string    `json:"name"`
-	Phase     string    `json:"phase"`
+	ID        int         `json:"id"`
+	Div       int         `db:"div"`
+	Duration  int         `json:"durationSeconds"`
+	StartTime time.Time   `json:"startTime"`
+	Name      string      `json:"name"`
+	Phase     string      `json:"phase"`
+	Type      ContestType `json:"type"`
 }
 
 type Standings struct {
@@ -87,7 +97,8 @@ func (c *client) GetContests(ctx context.Context) ([]Contest, error) {
 // Combines the standings with rating changes to get all rated contestants with correct ratings.
 // The standings can both be missing rated contestants and include unrated ones, making the ranks
 // incorrect as well. The rating changes therefore decide who is included and what rank they have.
-// NOTE: Contestants missing from the standings only get the data available in the rating changes.
+// NOTE: Contestants missing from the standings only get the data available in the rating changes,
+// leaving their points and penalty as nil.
 func MergeRatingsWithStandings(ratings []RatingChange, standings []Contestant) []Contestant {
 	ratingMap := make(map[string]*RatingChange)
 	for i := range ratings {
@@ -151,8 +162,8 @@ func (c *Contestant) UnmarshalJSON(data []byte) error {
 	}
 
 	c.Rank = raw.Rank
-	c.Points = raw.Points
-	c.Penalty = raw.Penalty
+	c.Points = &raw.Points
+	c.Penalty = &raw.Penalty
 	c.ID = raw.Party.ParticipantID
 	c.Type = raw.Party.ParticipantType
 
@@ -167,11 +178,12 @@ var divRegex *regexp.Regexp = regexp.MustCompile(`Div\.?\s*(\d+)`)
 
 func (c *Contest) UnmarshalJSON(data []byte) error {
 	type rawContest struct {
-		ID        int    `json:"id"`
-		Name      string `json:"name"`
-		StartTime int64  `json:"startTimeSeconds"`
-		Duration  int    `json:"durationSeconds"`
-		Phase     string `json:"phase"`
+		ID        int         `json:"id"`
+		Name      string      `json:"name"`
+		StartTime int64       `json:"startTimeSeconds"`
+		Duration  int         `json:"durationSeconds"`
+		Phase     string      `json:"phase"`
+		Type      ContestType `json:"type"`
 	}
 
 	var raw rawContest
@@ -184,6 +196,7 @@ func (c *Contest) UnmarshalJSON(data []byte) error {
 	c.StartTime = time.Unix(raw.StartTime, 0)
 	c.Duration = raw.Duration
 	c.Phase = raw.Phase
+	c.Type = raw.Type
 	c.Div = getDiv(c.Name)
 
 	return nil

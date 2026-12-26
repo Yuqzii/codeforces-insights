@@ -13,6 +13,9 @@ type Submission struct {
 	Author              Party   `json:"author"`
 	ProgrammingLanguage string  `json:"programmingLanguage"`
 	Timestamp           int     `json:"creationTimeSeconds"`
+	RelativeTime        int     `json:"relativeTimeSeconds"` // Seconds since the party's start.
+	PassedTestCount     int     `json:"passedTestCount"`
+	Points              float32 `json:"points"` // Only set for IOI type contests.
 }
 
 type Party struct {
