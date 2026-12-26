@@ -71,6 +71,7 @@ var (
 	ErrUnknownContestType    = errors.New("unknown contest type")
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
 	errNoContestants         = errors.New("no stored contestants")
+	errNoKnownScores         = errors.New("no known scores")
 )
 
 // Calculates the user's performance and virtual rating timeline starting from their first virtual
@@ -85,10 +86,8 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 	if err != nil {
 		return nil, fmt.Errorf("checking virtual contests: %w", err)
 	}
-
-	perfs := make([]VirtualPerformance, 0, len(virtuals))
 	if len(virtuals) == 0 {
-		return perfs, nil
+		return []VirtualPerformance{}, nil
 	}
 
 	official, err := vt.ratings.GetRatingChanges(ctx, handle)
@@ -96,68 +95,96 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 		return nil, fmt.Errorf("getting official rating changes: %w", err)
 	}
 
+	return vt.buildTimeline(ctx, virtuals, official)
+}
+
+func (vt *VirtualTracker) buildTimeline(
+	ctx context.Context, virtuals []*VirtualCalculationData, official []codeforces.RatingChange,
+) ([]VirtualPerformance, error) {
+	perfs := make([]VirtualPerformance, 0, len(virtuals))
 	rating := stats.InitialRating
-	addOfficial := func(off codeforces.RatingChange) error {
-		perf, err := vt.officialPerformance(ctx, off, rating)
-		if err != nil {
-			if errors.Is(err, errNoContestants) {
-				log.Printf("skipping official contest %d: %v\n", off.ContestID, err)
-				return nil
-			}
-			return err
-		}
-		rating = perf.VirtualRating
-		perfs = append(perfs, perf)
-		return nil
-	}
 
 	for _, data := range virtuals {
 		for len(official) > 0 && official[0].Timestamp <= data.startTime {
 			if len(perfs) == 0 {
 				rating = official[0].NewRating
-			} else if err := addOfficial(official[0]); err != nil {
-				return nil, err
+			} else {
+				var err error
+				perfs, rating, err = vt.appendOfficial(ctx, perfs, official[0], rating)
+				if err != nil {
+					return nil, err
+				}
 			}
 			official = official[1:]
 		}
 
-		// TODO: Currently this runs two db queries per virtual contest.
-		// It would be better to have more specialised queries returning less data,
-		// such that we could have only a couple queries returning all the data for every contest.
-		contestants, contest, err := vt.results.GetContestResults(ctx, data.contestID)
+		perf, err := vt.virtualPerformance(ctx, data, rating)
 		if err != nil {
-			return nil, fmt.Errorf("getting results for contest %d: %w", data.contestID, err)
+			if errors.Is(err, errNoKnownScores) {
+				log.Printf("skipping virtual contest %d: %v\n", data.contestID, err)
+				continue
+			}
+			return nil, err
 		}
-
-		bestRank, worstRank, ok := virtualRank(data, contestants)
-		if !ok {
-			log.Printf("skipping virtual contest %d: no known scores\n", data.contestID)
-			continue
-		}
-
-		seed := stats.CalculateSeed(contestants, contest)
-		inc := seed.EstimateInc(contestants)
-		delta := seed.CalculateOutsiderRatingDelta(worstRank, rating, inc)
-		rating += delta
-		perfs = append(perfs, VirtualPerformance{
-			ContestID:     data.contestID,
-			Performance:   seed.CalculateOutsiderPerformance(bestRank),
-			RatingDelta:   delta,
-			VirtualRating: rating,
-			Timestamp:     data.startTime,
-			IsVirtual:     true,
-		})
+		rating = perf.VirtualRating
+		perfs = append(perfs, perf)
 	}
 
 	if len(perfs) > 0 {
 		for _, off := range official {
-			if err := addOfficial(off); err != nil {
+			var err error
+			perfs, rating, err = vt.appendOfficial(ctx, perfs, off, rating)
+			if err != nil {
 				return nil, err
 			}
 		}
 	}
 
 	return perfs, nil
+}
+
+func (vt *VirtualTracker) appendOfficial(
+	ctx context.Context, perfs []VirtualPerformance, off codeforces.RatingChange, rating int,
+) ([]VirtualPerformance, int, error) {
+	perf, err := vt.officialPerformance(ctx, off, rating)
+	if err != nil {
+		if errors.Is(err, errNoContestants) {
+			log.Printf("skipping official contest %d: %v\n", off.ContestID, err)
+			return perfs, rating, nil
+		}
+		return nil, 0, err
+	}
+	return append(perfs, perf), perf.VirtualRating, nil
+}
+
+func (vt *VirtualTracker) virtualPerformance(
+	ctx context.Context, data *VirtualCalculationData, rating int,
+) (VirtualPerformance, error) {
+	// TODO: Currently this runs two db queries per virtual contest.
+	// It would be better to have more specialised queries returning less data,
+	// such that we could have only a couple queries returning all the data for every contest.
+	contestants, contest, err := vt.results.GetContestResults(ctx, data.contestID)
+	if err != nil {
+		return VirtualPerformance{}, fmt.Errorf(
+			"getting results for contest %d: %w", data.contestID, err)
+	}
+
+	bestRank, worstRank, ok := virtualRank(data, contestants)
+	if !ok {
+		return VirtualPerformance{}, errNoKnownScores
+	}
+
+	seed := stats.CalculateSeed(contestants, contest)
+	inc := seed.EstimateInc(contestants)
+	delta := seed.CalculateOutsiderRatingDelta(worstRank, rating, inc)
+	return VirtualPerformance{
+		ContestID:     data.contestID,
+		Performance:   seed.CalculateOutsiderPerformance(bestRank),
+		RatingDelta:   delta,
+		VirtualRating: rating + delta,
+		Timestamp:     data.startTime,
+		IsVirtual:     true,
+	}, nil
 }
 
 func (vt *VirtualTracker) officialPerformance(
