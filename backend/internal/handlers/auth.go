@@ -124,9 +124,9 @@ func (h *AuthHandler) HandleLogout(w http.ResponseWriter, r *http.Request) {
 			log.Printf("Error logging out: %v\n", err)
 			return
 		}
+		clearCookie(w, sessionCookie)
 	}
 
-	clearCookie(w, sessionCookie)
 	w.WriteHeader(http.StatusNoContent)
 }
 

@@ -170,28 +170,32 @@ func TestHandleMe(t *testing.T) {
 }
 
 func TestHandleLogout(t *testing.T) {
+	session := map[string]string{sessionCookie: "token"}
 	tests := []struct {
 		name, method string
+		cookies      map[string]string
 		err          error
 		status       int
 		loggedOut    []string
+		cleared      bool
 	}{
-		{"success", http.MethodPost, nil, http.StatusNoContent, []string{"token"}},
-		{"db error", http.MethodPost, errors.New("delete failed"),
-			http.StatusInternalServerError, []string{"token"}},
-		{"requires POST", http.MethodGet, nil, http.StatusMethodNotAllowed, nil},
+		{"success", http.MethodPost, session, nil, http.StatusNoContent, []string{"token"}, true},
+		{"no cookie", http.MethodPost, nil, nil, http.StatusNoContent, nil, false},
+		{"db error", http.MethodPost, session, errors.New("delete failed"),
+			http.StatusInternalServerError, []string{"token"}, false},
+		{"requires POST", http.MethodGet, session, nil, http.StatusMethodNotAllowed, nil, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			f := &fakeAuth{err: tt.err}
-			res := serveAuth(f, tt.method, "/auth/logout", map[string]string{sessionCookie: "token"})
+			res := serveAuth(f, tt.method, "/auth/logout", tt.cookies)
 			assert.Equal(t, tt.status, res.StatusCode)
 			assert.Equal(t, tt.loggedOut, f.loggedOut)
 
 			// The cookie should only be cleared if the session was deleted.
 			cookie := findCookie(t, res, sessionCookie)
-			if tt.status != http.StatusNoContent {
+			if !tt.cleared {
 				assert.Nil(t, cookie)
 				return
 			}
