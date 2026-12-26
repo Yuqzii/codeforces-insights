@@ -30,7 +30,6 @@ const (
 	// than the hidden one Codeforces uses in calculations.
 	establishedRating int = 1200
 	minEstablished    int = 50
-	maxIncSample      int = 500
 
 	avgRatingWeight float64 = 0.4
 	div1Rating      int     = 1300
@@ -101,14 +100,13 @@ func (s *ContestSeed) EstimateInc(contestants []codeforces.Contestant) int {
 		established = max(established, (len(rated)+1)/2)
 	}
 
-	// Rank and new rating are included so the sample doesn't depend on the order of contestants.
+	// Rank and new rating are included so the cutoff doesn't depend on the order of contestants.
 	slices.SortFunc(rated, func(a, b *codeforces.Contestant) int {
 		return cmp.Or(b.OldRating-a.OldRating, a.Rank-b.Rank, a.NewRating-b.NewRating)
 	})
 
-	diffs := make([]int, min(established, maxIncSample))
-	for i := range diffs {
-		c := rated[i*established/len(diffs)]
+	diffs := make([]int, established)
+	for i, c := range rated[:established] {
 		worstRank := c.Rank + tied[c.Rank] - 1
 		raw := rawRatingDelta(worstRank, c.OldRating, func(r int) float64 {
 			return s.get(r, c.OldRating)
