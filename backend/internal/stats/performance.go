@@ -1,7 +1,9 @@
 package stats
 
 import (
+	"cmp"
 	"math"
+	"slices"
 	"strings"
 
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
@@ -20,6 +22,15 @@ const (
 	// supports rating differences from -ratingRange through ratingRange.
 	MinPerformanceRating = minRating - 1
 	MaxPerformanceRating = maxRating + 1
+
+	// InitialRating is the rating Codeforces calculates an unrated user's first rating change from.
+	InitialRating int = 1400
+
+	// Contestants below establishedRating are often new accounts, whose displayed rating is lower
+	// than the hidden one Codeforces uses in calculations.
+	establishedRating int = 1200
+	minEstablished    int = 50
+	maxIncSample      int = 500
 
 	avgRatingWeight float64 = 0.4
 	div1Rating      int     = 1300
@@ -41,6 +52,64 @@ func (s *ContestSeed) CalculatePerformance(rank, rating int) int {
 // Calculates performance for someone who is not one of the contestants the seed is based on.
 func (s *ContestSeed) CalculateOutsiderPerformance(rank int) int {
 	return rankToRating(float64(rank), s.getAll)
+}
+
+// Calculates the rating delta for someone who is not one of the contestants the seed is based on.
+// @param rank The worst rank among everyone with the same score, which Codeforces uses for deltas.
+// @param rating Rating before the contest, should be InitialRating for unrated users.
+// @param inc The constant added to all deltas in the contest, see EstimateInc.
+func (s *ContestSeed) CalculateOutsiderRatingDelta(rank, rating, inc int) int {
+	return rawRatingDelta(rank, rating, s.getAll) + inc
+}
+
+// Estimates the constant Codeforces adds to all deltas in a contest to control inflation.
+// Codeforces calculates it from hidden ratings, which differ from the displayed ones for new
+// accounts. We instead use the median difference between the real and raw deltas of established
+// contestants. Returns 0 if there are no rated contestants.
+func (s *ContestSeed) EstimateInc(contestants []codeforces.Contestant) int {
+	tied := make(map[int]int)
+	rated := make([]*codeforces.Contestant, 0, len(contestants))
+	established := 0
+	for i := range contestants {
+		c := &contestants[i]
+		tied[c.Rank]++
+		if c.OldRating != 0 {
+			rated = append(rated, c)
+		}
+		if c.OldRating >= establishedRating {
+			established++
+		}
+	}
+	if len(rated) == 0 {
+		return 0
+	}
+	if established < minEstablished {
+		established = max(established, (len(rated)+1)/2)
+	}
+
+	// Rank and new rating are included so the sample doesn't depend on the order of contestants.
+	slices.SortFunc(rated, func(a, b *codeforces.Contestant) int {
+		return cmp.Or(b.OldRating-a.OldRating, a.Rank-b.Rank, a.NewRating-b.NewRating)
+	})
+
+	diffs := make([]int, min(established, maxIncSample))
+	for i := range diffs {
+		c := rated[i*established/len(diffs)]
+		worstRank := c.Rank + tied[c.Rank] - 1
+		raw := rawRatingDelta(worstRank, c.OldRating, func(r int) float64 {
+			return s.get(r, c.OldRating)
+		})
+		diffs[i] = c.NewRating - c.OldRating - raw
+	}
+	slices.Sort(diffs)
+	return diffs[len(diffs)/2]
+}
+
+// Calculates the rating delta without inc (https://codeforces.com/blog/entry/20762).
+// @param expectedRank Returns the expected rank for a rating.
+func rawRatingDelta(rank, rating int, expectedRank func(r int) float64) int {
+	midRank := math.Sqrt(expectedRank(rating) * float64(rank))
+	return (rankToRating(midRank, expectedRank) - rating) / 2
 }
 
 func generateEloWinProb() []float64 {
