@@ -101,12 +101,14 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 			if len(perfs) == 0 {
 				rating = official[0].NewRating
 			} else {
-				perf, err := vt.officialPerformance(ctx, official[0], rating)
+				perf, ok, err := vt.officialPerformance(ctx, official[0], rating)
 				if err != nil {
 					return nil, err
 				}
-				rating = perf.VirtualRating
-				perfs = append(perfs, perf)
+				if ok {
+					rating = perf.VirtualRating
+					perfs = append(perfs, perf)
+				}
 			}
 			official = official[1:]
 		}
@@ -141,12 +143,14 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 
 	if len(perfs) > 0 {
 		for _, off := range official {
-			perf, err := vt.officialPerformance(ctx, off, rating)
+			perf, ok, err := vt.officialPerformance(ctx, off, rating)
 			if err != nil {
 				return nil, err
 			}
-			rating = perf.VirtualRating
-			perfs = append(perfs, perf)
+			if ok {
+				rating = perf.VirtualRating
+				perfs = append(perfs, perf)
+			}
 		}
 	}
 
@@ -155,10 +159,15 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 
 func (vt *VirtualTracker) officialPerformance(
 	ctx context.Context, off codeforces.RatingChange, rating int,
-) (VirtualPerformance, error) {
+) (VirtualPerformance, bool, error) {
 	contestants, contest, err := vt.results.GetContestResults(ctx, off.ContestID)
 	if err != nil {
-		return VirtualPerformance{}, fmt.Errorf("getting results for contest %d: %w", off.ContestID, err)
+		return VirtualPerformance{}, false, fmt.Errorf(
+			"getting results for contest %d: %w", off.ContestID, err)
+	}
+	if len(contestants) == 0 {
+		log.Printf("skipping official contest %d: no stored contestants\n", off.ContestID)
+		return VirtualPerformance{}, false, nil
 	}
 
 	tied := 0
@@ -179,7 +188,7 @@ func (vt *VirtualTracker) officialPerformance(
 		VirtualRating: rating + delta,
 		Timestamp:     off.Timestamp,
 		IsVirtual:     false,
-	}, nil
+	}, true, nil
 }
 
 // Finds the best and worst rank among everyone with the same score as the virtual participant,

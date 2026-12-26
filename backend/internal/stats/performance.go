@@ -40,7 +40,8 @@ const (
 )
 
 type ContestSeed struct {
-	seed []float64
+	seed          []float64
+	defaultRating int
 }
 
 var eloWinProb = generateEloWinProb()
@@ -61,6 +62,9 @@ func (s *ContestSeed) CalculateOutsiderPerformance(rank int) int {
 // @param oldRating The contestant's official rating in the contest, excluded from the seed.
 // @param inc The constant added to all deltas in the contest, see EstimateInc.
 func (s *ContestSeed) CalculateRatingDelta(rank, rating, oldRating, inc int) int {
+	if oldRating == 0 {
+		oldRating = s.defaultRating
+	}
 	return rawRatingDelta(rank, rating, func(r int) float64 { return s.get(r, oldRating) }) + inc
 }
 
@@ -165,7 +169,8 @@ func CalculateSeed(contestants []codeforces.Contestant, contest *codeforces.Cont
 
 	seedComplex := fft.Convolve(fft.FloatToComplex(eloWinProb), fft.FloatToComplex(counts))
 	seed := ContestSeed{
-		seed: fft.ComplexToFloat(seedComplex),
+		seed:          fft.ComplexToFloat(seedComplex),
+		defaultRating: defaultRating,
 	}
 
 	// Seed base case is 1
