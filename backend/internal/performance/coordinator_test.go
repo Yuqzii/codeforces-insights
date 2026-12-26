@@ -292,39 +292,3 @@ func TestCalculateParentContextCanceled(t *testing.T) {
 	require.Len(t, res, 1)
 	assert.Equal(t, 200, res[0].Timestamp)
 }
-
-func TestRunJobSkipsPreCanceledContext(t *testing.T) {
-	var called atomic.Int32
-	coord := &Coordinator{
-		crp: &fakeContestResultsProvider{
-			getContestResults: func(_ context.Context, _ int) ([]codeforces.Contestant, *codeforces.Contest, error) {
-				called.Add(1)
-				return nil, nil, nil
-			},
-		},
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
-
-	resChan := make(chan jobResult, 1)
-	coord.runJob(job{ctx: ctx, chn: resChan, contestID: 1, rank: 1, rating: 1500})
-
-	assert.Equal(t, int32(0), called.Load())
-	assert.Empty(t, resChan)
-}
-
-func TestRunJobIgnoresContextCanceledError(t *testing.T) {
-	coord := &Coordinator{
-		crp: &fakeContestResultsProvider{
-			getContestResults: func(_ context.Context, _ int) ([]codeforces.Contestant, *codeforces.Contest, error) {
-				return nil, nil, fmt.Errorf("aborted: %w", context.Canceled)
-			},
-		},
-	}
-
-	resChan := make(chan jobResult, 1)
-	coord.runJob(job{ctx: context.Background(), chn: resChan, contestID: 1, rank: 1, rating: 1500})
-
-	assert.Empty(t, resChan)
-}

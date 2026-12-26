@@ -33,6 +33,10 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 		return fmt.Errorf("getting contest standings: %w", err)
 	}
 
+	if contest.Type == codeforces.ContestTypeCF {
+		contest.ScoringDuration = standings.InferScoringDuration()
+	}
+
 	ratings, err := f.contestProvider.GetContestRatingChanges(ctx, contest.ID)
 	if err != nil {
 		if errors.Is(err, codeforces.ErrRatingChangesUnavailable) {

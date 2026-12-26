@@ -35,14 +35,15 @@ func (db *db) InsertContestResultsTx(ctx context.Context, q Querier,
 
 		batch.Queue(`
 			WITH new_result AS (
-				INSERT INTO contest_results (contest_id, rank, old_rating, new_rating, points)
-				VALUES ($1, $2, $3, $4, $5)
+				INSERT INTO contest_results
+					(contest_id, rank, old_rating, new_rating, points, penalty)
+				VALUES ($1, $2, $3, $4, $5, $6)
 				RETURNING id
 			)
 			INSERT INTO contest_result_handles (contest_result_id, handle)
-			SELECT new_result.id, UNNEST($6::varchar(32)[])
+			SELECT new_result.id, UNNEST($7::varchar(32)[])
 			FROM new_result`,
-			id, c.Rank, c.OldRating, c.NewRating, c.Points, c.MemberHandles)
+			id, c.Rank, c.OldRating, c.NewRating, c.Points, c.Penalty, c.MemberHandles)
 	}
 	br := q.SendBatch(ctx, batch)
 	if err := br.Close(); err != nil {
@@ -67,13 +68,17 @@ func (db *db) GetContestResultsTx(ctx context.Context, q Querier, id int, idIsIn
 
 	var query string
 	if idIsInternal {
-		query = "SELECT name, start_time, duration, contest_id, id FROM contests WHERE id=$1"
+		query = `
+			SELECT name, start_time, duration, COALESCE(scoring_duration, 0), COALESCE(type, ''), contest_id, id
+			FROM contests WHERE id=$1`
 	} else {
-		query = "SELECT name, start_time, duration, contest_id, id FROM contests WHERE contest_id=$1"
+		query = `
+			SELECT name, start_time, duration, COALESCE(scoring_duration, 0), COALESCE(type, ''), contest_id, id
+			FROM contests WHERE contest_id=$1`
 	}
 
 	err := q.QueryRow(ctx, query, id).Scan(
-		&contest.Name, &contest.StartTime, &contest.Duration, &contest.ID, &internalID)
+		&contest.Name, &contest.StartTime, &contest.Duration, &contest.ScoringDuration, &contest.Type, &contest.ID, &internalID)
 	if err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return nil, nil, ErrContestNotStored
@@ -88,6 +93,7 @@ func (db *db) GetContestResultsTx(ctx context.Context, q Querier, id int, idIsIn
 			cr.old_rating,
 			cr.new_rating,
 			cr.points,
+			cr.penalty,
 			cr.id,
 			c.contest_id,
 			COALESCE(ARRAY_AGG(crh.handle) FILTER (WHERE crh.handle IS NOT NULL), '{}') AS handles
@@ -134,6 +140,7 @@ func (db *db) GetContestResultsFromHandleTx(ctx context.Context, q Querier, hand
 			cr.old_rating,
 			cr.new_rating,
 			cr.points,
+			cr.penalty,
 			cr.id,
 			c.contest_id,
 			ARRAY_AGG(crh.handle) AS handles
@@ -168,6 +175,7 @@ func scanToContestants(rows pgx.Rows) ([]codeforces.Contestant, error) {
 			&c.OldRating,
 			&c.NewRating,
 			&c.Points,
+			&c.Penalty,
 			&c.ID,
 			&c.ContestID,
 			&c.MemberHandles,

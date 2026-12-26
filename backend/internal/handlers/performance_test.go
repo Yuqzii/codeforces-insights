@@ -61,7 +61,7 @@ func TestHandlePerformanceLeavesResultChannelOpenForInFlightJobs(t *testing.T) {
 		releaseLate:   make(chan struct{}),
 	}
 	coord := performance.New(provider, 3, 2)
-	h := New(coord, nil, nil)
+	h := New(coord, nil, nil, nil)
 
 	body := `{
 		"handle":"tourist",
@@ -146,7 +146,7 @@ func TestHandlePerformanceSuccess(t *testing.T) {
 			{Rating: 1950, Timestamp: 1700086400},
 		},
 	}
-	h := New(provider, nil, nil)
+	h := New(provider, nil, nil, nil)
 
 	body := `{
 		"handle":"tourist",
@@ -227,7 +227,7 @@ func TestHandlePerformanceValidationAndErrors(t *testing.T) {
 
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			h := New(tc.provider, nil, nil)
+			h := New(tc.provider, nil, nil, nil)
 			ctx := context.Background()
 			if tc.cancelReq {
 				var cancel context.CancelFunc

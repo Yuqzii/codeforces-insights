@@ -12,6 +12,15 @@ import (
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 )
 
+func setupMockDB(t *testing.T) (pgxmock.PgxPoolIface, *db) {
+	mock, err := pgxmock.NewPool()
+	if err != nil {
+		t.Fatalf("failed to set up mock DB: %v", err)
+	}
+
+	return mock, &db{q: mock}
+}
+
 func TestCorrectProblemIndices(t *testing.T) {
 	tests := []struct {
 		name  string

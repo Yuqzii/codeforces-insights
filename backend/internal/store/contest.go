@@ -32,6 +32,10 @@ func (s *Store) GetContestResults(ctx context.Context, id int) (
 		return nil, nil, fmt.Errorf("getting contest standings from api: %w", err)
 	}
 
+	if standings.Contest.Type == codeforces.ContestTypeCF {
+		standings.Contest.ScoringDuration = standings.InferScoringDuration()
+	}
+
 	ratings, err := s.api.GetContestRatingChanges(ctx, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("getting contest ratings from api: %w", err)

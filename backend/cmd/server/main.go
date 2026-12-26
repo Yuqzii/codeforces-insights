@@ -16,6 +16,7 @@ import (
 	"github.com/yuqzii/codeforces-insights/internal/recommender"
 	"github.com/yuqzii/codeforces-insights/internal/stats"
 	"github.com/yuqzii/codeforces-insights/internal/store"
+	"github.com/yuqzii/codeforces-insights/internal/virtual"
 )
 
 const (
@@ -67,16 +68,21 @@ func main() {
 	log.Println("Setting up recommender")
 	rec := recommender.New(db)
 
+	log.Println("Setting up virtual tracker")
+	tracker := virtual.NewTracker(cfClient, db, store)
+
 	log.Println("Setting up API handler")
 
-	h := handlers.New(perf, percentile, rec)
+	h := handlers.New(perf, percentile, rec, tracker)
+	authHandler := handlers.NewAuth(auth.New(authCfg, db), frontendURL)
 
 	log.Println("Setting up server")
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST /performance", h.HandlePerformance)
 	mux.HandleFunc("GET /percentile/{rating}", h.HandlePercentile)
 	mux.HandleFunc("POST /recommend", h.HandleRecommend)
-	handlers.NewAuth(auth.New(authCfg, db), frontendURL).Register(mux)
+	mux.HandleFunc("GET /virtual", authHandler.RequireUser(h.HandleVirtual))
+	authHandler.Register(mux)
 
 	handler := handlers.WithCORS(mux)
 
