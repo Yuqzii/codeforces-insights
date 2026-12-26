@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/yuqzii/codeforces-insights/internal/auth"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 	"github.com/yuqzii/codeforces-insights/internal/db"
 	"github.com/yuqzii/codeforces-insights/internal/handlers"
@@ -67,6 +68,13 @@ func main() {
 	mux.HandleFunc("POST /performance", h.HandlePerformance)
 	mux.HandleFunc("GET /percentile/{rating}", h.HandlePercentile)
 	mux.HandleFunc("POST /recommend", h.HandleRecommend)
+
+	authCfg, err := auth.ConfigFromEnv()
+	if err != nil {
+		log.Printf("Login is disabled: %v\n", err)
+	} else {
+		handlers.NewAuth(auth.New(authCfg, db), authCfg.FrontendURL).Register(mux)
+	}
 
 	handler := handlers.WithCORS(mux)
 
