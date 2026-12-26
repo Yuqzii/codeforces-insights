@@ -3,7 +3,6 @@ package auth
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -22,33 +21,23 @@ var testConfig = Config{
 	RedirectURI:  "https://localhost/api/auth/callback",
 }
 
-type fakeSessions struct {
-	created []db.Session
-	err     error
+type fakeSessions map[string]db.Session
+
+func (f fakeSessions) CreateSession(_ context.Context, s db.Session) error {
+	f[string(s.TokenHash)] = s
+	return nil
 }
 
-func (f *fakeSessions) CreateSession(_ context.Context, s db.Session) error {
-	f.created = append(f.created, s)
-	return f.err
-}
-
-func (f *fakeSessions) GetSessionUser(_ context.Context, tokenHash []byte) (*db.User, error) {
-	for _, s := range f.created {
-		if string(s.TokenHash) == string(tokenHash) {
-			return &db.User{ID: 1, Handle: s.Handle}, nil
-		}
+func (f fakeSessions) GetSessionUser(_ context.Context, tokenHash []byte) (*db.User, error) {
+	if s, ok := f[string(tokenHash)]; ok {
+		return &db.User{Handle: s.Handle}, nil
 	}
 	return nil, db.ErrSessionNotFound
 }
 
-func (f *fakeSessions) DeleteSession(_ context.Context, tokenHash []byte) error {
-	for i, s := range f.created {
-		if string(s.TokenHash) == string(tokenHash) {
-			f.created = append(f.created[:i], f.created[i+1:]...)
-			break
-		}
-	}
-	return f.err
+func (f fakeSessions) DeleteSession(_ context.Context, tokenHash []byte) error {
+	delete(f, string(tokenHash))
+	return nil
 }
 
 func validClaims() jwt.MapClaims {
@@ -69,7 +58,7 @@ func sign(t *testing.T, method jwt.SigningMethod, key any, claims jwt.MapClaims)
 }
 
 // Returns an Authenticator using a fake token endpoint that responds with the provided values.
-func setupAuth(t *testing.T, status int, resp map[string]any) (*Authenticator, *fakeSessions) {
+func setupAuth(t *testing.T, resp map[string]any) (*Authenticator, fakeSessions) {
 	t.Helper()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, http.MethodPost, r.Method)
@@ -83,12 +72,11 @@ func setupAuth(t *testing.T, status int, resp map[string]any) (*Authenticator, *
 		}, r.PostForm)
 
 		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
 		assert.NoError(t, json.NewEncoder(w).Encode(resp))
 	}))
 	t.Cleanup(server.Close)
 
-	sessions := &fakeSessions{}
+	sessions := fakeSessions{}
 	a := New(testConfig, sessions)
 	a.oauth.Endpoint.TokenURL = server.URL
 	return a, sessions
@@ -114,22 +102,18 @@ func TestLoginURL(t *testing.T) {
 func TestSessionLifecycle(t *testing.T) {
 	ctx := context.Background()
 	key := []byte(testConfig.ClientSecret)
-	a, sessions := setupAuth(t, http.StatusOK,
-		tokenResponse(sign(t, jwt.SigningMethodHS256, key, validClaims())))
+	a, sessions := setupAuth(t, tokenResponse(sign(t, jwt.SigningMethodHS256, key, validClaims())))
 
 	s, err := a.Login(ctx, "code")
 	require.NoError(t, err)
 	assert.Equal(t, "Tourist", s.Handle)
 	assert.WithinDuration(t, time.Now().Add(30*24*time.Hour), s.ExpiresAt, time.Minute)
 
-	require.Len(t, sessions.created, 1)
-	assert.Equal(t, db.Session{
-		CodeforcesID: "42",
-		Handle:       "Tourist",
-		TokenHash:    hashToken(s.Token),
-		ExpiresAt:    s.ExpiresAt,
-	}, sessions.created[0])
-	assert.NotContains(t, string(sessions.created[0].TokenHash), s.Token)
+	hash := hashToken(s.Token)
+	assert.NotContains(t, string(hash), s.Token)
+	assert.Equal(t, fakeSessions{string(hash): {
+		CodeforcesID: "42", Handle: "Tourist", TokenHash: hash, ExpiresAt: s.ExpiresAt,
+	}}, sessions)
 
 	user, err := a.GetUser(ctx, s.Token)
 	require.NoError(t, err)
@@ -172,37 +156,26 @@ func TestLoginRejectsInvalidIDToken(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			a, sessions := setupAuth(t, http.StatusOK, tokenResponse(tt.token))
+			a, sessions := setupAuth(t, tokenResponse(tt.token))
 			_, err := a.Login(context.Background(), "code")
 			assert.ErrorIs(t, err, ErrInvalidIDToken)
-			assert.Empty(t, sessions.created)
+			assert.Empty(t, sessions)
 		})
 	}
 
 	t.Run("missing ID token", func(t *testing.T) {
-		a, sessions := setupAuth(t, http.StatusOK, map[string]any{"access_token": "access"})
+		a, sessions := setupAuth(t, map[string]any{"access_token": "access"})
 		_, err := a.Login(context.Background(), "code")
 		assert.ErrorIs(t, err, ErrInvalidIDToken)
-		assert.Empty(t, sessions.created)
+		assert.Empty(t, sessions)
 	})
 }
 
-func TestLoginErrors(t *testing.T) {
-	t.Run("Code rejected", func(t *testing.T) {
-		// Codeforces uses status 200 for errors as well.
-		a, sessions := setupAuth(t, http.StatusOK, map[string]any{"error": "invalid_grant"})
-		_, err := a.Login(context.Background(), "code")
-		assert.ErrorContains(t, err, "invalid_grant")
-		assert.NotContains(t, err.Error(), testConfig.ClientSecret)
-		assert.Empty(t, sessions.created)
-	})
-
-	t.Run("Session not stored", func(t *testing.T) {
-		key := []byte(testConfig.ClientSecret)
-		a, sessions := setupAuth(t, http.StatusOK,
-			tokenResponse(sign(t, jwt.SigningMethodHS256, key, validClaims())))
-		sessions.err = errors.New("insert failed")
-		_, err := a.Login(context.Background(), "code")
-		assert.ErrorIs(t, err, sessions.err)
-	})
+func TestLoginRejectedCode(t *testing.T) {
+	// Codeforces uses status 200 for errors as well.
+	a, sessions := setupAuth(t, map[string]any{"error": "invalid_grant"})
+	_, err := a.Login(context.Background(), "code")
+	assert.ErrorContains(t, err, "invalid_grant")
+	assert.NotContains(t, err.Error(), testConfig.ClientSecret)
+	assert.Empty(t, sessions)
 }

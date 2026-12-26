@@ -69,11 +69,10 @@ func main() {
 	mux.HandleFunc("GET /percentile/{rating}", h.HandlePercentile)
 	mux.HandleFunc("POST /recommend", h.HandleRecommend)
 
-	authCfg, err := auth.ConfigFromEnv()
-	if err != nil {
-		log.Printf("Login is disabled: %v\n", err)
-	} else {
+	if authCfg, ok := auth.ConfigFromEnv(); ok {
 		handlers.NewAuth(auth.New(authCfg, db), authCfg.FrontendURL).Register(mux)
+	} else {
+		log.Println("Login is disabled due to missing environment variables")
 	}
 
 	handler := handlers.WithCORS(mux)
