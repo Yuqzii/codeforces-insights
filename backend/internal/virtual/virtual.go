@@ -1,11 +1,13 @@
 package virtual
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"log"
 	"slices"
+	"time"
 
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 	"github.com/yuqzii/codeforces-insights/internal/stats"
@@ -182,7 +184,7 @@ func subsToData(contest *codeforces.Contest, subs []*codeforces.Submission) (
 		case codeforces.ContestTypeCF:
 			data.points += scoreCF(probSubs, contest.Duration)
 		case codeforces.ContestTypeICPC:
-			points, penalty := scoreICPC(probSubs)
+			points, penalty := scoreICPC(probSubs, icpcAttemptPenalty(contest))
 			data.points += points
 			data.penalty += penalty
 		case codeforces.ContestTypeIOI:
@@ -219,19 +221,32 @@ func scoreCF(subs []*codeforces.Submission, duration int) float32 {
 }
 
 // The first accepted submission counts. The penalty is the minutes until it was submitted,
-// plus 10 for every earlier attempt. Unsolved problems give no penalty.
+// plus attemptPenalty for every earlier attempt. Unsolved problems give no penalty.
+// Problems are worth 1 point unless Codeforces provides a value, which only a few contests have.
 // @param subs Submissions to a single problem in chronological order.
-func scoreICPC(subs []*codeforces.Submission) (points float32, penalty int) {
+// @param attemptPenalty Penalty minutes per earlier attempt.
+func scoreICPC(subs []*codeforces.Submission, attemptPenalty int) (points float32, penalty int) {
 	attempts := 0
 	for _, s := range subs {
 		if s.Verdict == "OK" {
-			return 1, s.RelativeTime/60 + 10*attempts
+			return cmp.Or(s.Problem.Points, 1), s.RelativeTime/60 + attemptPenalty*attempts
 		}
 		if countsAsAttempt(s) {
 			attempts++
 		}
 	}
 	return 0, 0
+}
+
+// Returns the penalty minutes per wrong attempt in an ICPC type contest.
+// Codeforces lowered it from 20 to 10 on 2018-07-09 (https://codeforces.com/blog/entry/60496),
+// but longer contests still use 20. The API does not provide the value.
+func icpcAttemptPenalty(contest *codeforces.Contest) int {
+	changed := time.Date(2018, time.July, 9, 0, 0, 0, 0, time.UTC)
+	if !contest.StartTime.Before(changed) && contest.Duration <= 150*60 {
+		return 10
+	}
+	return 20
 }
 
 // Compilation errors and submissions failing on the first test are not penalized.

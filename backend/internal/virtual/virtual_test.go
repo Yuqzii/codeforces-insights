@@ -4,11 +4,15 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 )
+
+// The first start time where ICPC contests can have a penalty of 10 minutes per attempt.
+var lowPenaltyStart = time.Date(2018, time.July, 9, 0, 0, 0, 0, time.UTC)
 
 func TestSubsToData(t *testing.T) {
 	sub := func(id int, index, verdict string, minute, passed int) *codeforces.Submission {
@@ -18,9 +22,16 @@ func TestSubsToData(t *testing.T) {
 		}
 	}
 
+	icpcSub := func(id int, index, verdict string, minute, passed int) *codeforces.Submission {
+		s := sub(id, index, verdict, minute, passed)
+		s.Problem.Points = 0 // Most ICPC contests don't have problem points.
+		return s
+	}
+
 	tests := []struct {
 		name        string
 		contestType codeforces.ContestType
+		startTime   time.Time
 		duration    int
 		subs        []*codeforces.Submission
 		points      float32
@@ -68,23 +79,53 @@ func TestSubsToData(t *testing.T) {
 			},
 			points: 150,
 		}, {
-			name: "ICPC", contestType: codeforces.ContestTypeICPC, duration: 7200,
+			name: "ICPC", contestType: codeforces.ContestTypeICPC,
+			startTime: lowPenaltyStart, duration: 150 * 60,
 			subs: []*codeforces.Submission{
-				sub(6, "C", "WRONG_ANSWER", 60, 3),
-				sub(5, "B", "OK", 50, 10),
-				sub(4, "A", "OK", 40, 10),
-				sub(3, "A", "OK", 10, 10),
-				sub(2, "A", "WRONG_ANSWER", 8, 3),
-				sub(1, "A", "WRONG_ANSWER", 7, 0),
+				icpcSub(6, "C", "WRONG_ANSWER", 60, 3),
+				icpcSub(5, "B", "OK", 50, 10),
+				icpcSub(4, "A", "OK", 40, 10),
+				icpcSub(3, "A", "OK", 10, 10),
+				icpcSub(2, "A", "WRONG_ANSWER", 8, 3),
+				icpcSub(1, "A", "WRONG_ANSWER", 7, 0),
 			},
 			points:  2,
 			penalty: 20 + 50,
+		}, {
+			name: "ICPC early start", contestType: codeforces.ContestTypeICPC,
+			startTime: lowPenaltyStart.Add(-time.Second), duration: 7200,
+			subs: []*codeforces.Submission{
+				icpcSub(2, "A", "OK", 10, 10),
+				icpcSub(1, "A", "WRONG_ANSWER", 8, 3),
+			},
+			points:  1,
+			penalty: 30,
+		}, {
+			name: "ICPC long duration", contestType: codeforces.ContestTypeICPC,
+			startTime: lowPenaltyStart, duration: 150*60 + 1,
+			subs: []*codeforces.Submission{
+				icpcSub(2, "A", "OK", 10, 10),
+				icpcSub(1, "A", "WRONG_ANSWER", 8, 3),
+			},
+			points:  1,
+			penalty: 30,
+		}, {
+			name: "ICPC with problem points", contestType: codeforces.ContestTypeICPC,
+			startTime: lowPenaltyStart, duration: 7200,
+			subs: []*codeforces.Submission{
+				icpcSub(2, "B", "OK", 20, 10),
+				sub(1, "A", "OK", 10, 10),
+			},
+			points:  501,
+			penalty: 30,
 		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			contest := &codeforces.Contest{ID: 1, Duration: test.duration, Type: test.contestType}
+			contest := &codeforces.Contest{
+				ID: 1, StartTime: test.startTime, Duration: test.duration, Type: test.contestType,
+			}
 			got, err := subsToData(contest, test.subs)
 			require.NoError(t, err)
 			assert.Equal(t, &VirtualCalculationData{
@@ -135,7 +176,9 @@ func TestFindVirtualContests(t *testing.T) {
 		}
 	}
 	contest := func(id int, contestType codeforces.ContestType) codeforces.Contest {
-		return codeforces.Contest{ID: id, Duration: 7200, Type: contestType}
+		return codeforces.Contest{
+			ID: id, StartTime: lowPenaltyStart, Duration: 7200, Type: contestType,
+		}
 	}
 
 	t.Run("groups virtual submissions by contest", func(t *testing.T) {
@@ -163,7 +206,7 @@ func TestFindVirtualContests(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []*VirtualCalculationData{
 			{contestID: 1, points: 960},
-			{contestID: 2, points: 1, penalty: 10},
+			{contestID: 2, points: 500, penalty: 10},
 		}, got)
 	})
 
