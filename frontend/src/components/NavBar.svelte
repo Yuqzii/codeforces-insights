@@ -1,4 +1,5 @@
 <script>
+	import Dropdown from "./Dropdown.svelte";
 	import { getColors } from "../chart-state.svelte.js";
 	import { search } from "../search-state.svelte.js";
 
@@ -13,6 +14,14 @@
 
 	let scrollY = $state(0);
 	let theme = $state(loadTheme());
+
+	const themeItems = $derived(THEMES.map((t) => ({
+		label: t.label,
+		selected: t.value === theme,
+		onSelect: () => {
+			theme = t.value;
+		},
+	})));
 
 	function loadTheme() {
 		let saved;
@@ -57,16 +66,12 @@
 			onchange={() => onSearch(search.handle)}
 		/>
 		<div class="theme-select">
-			<label for="theme-select">Theme:</label>
-			<select
-				id="theme-select"
-				class="depth-1 depth1-interactive"
-				bind:value={theme}
-			>
-				{#each THEMES as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+			<span>Theme:</span>
+			<Dropdown
+				name="Theme"
+				label={THEMES.find((t) => t.value === theme).label}
+				items={themeItems}
+			/>
 		</div>
 	</div>
 </div>
@@ -74,10 +79,6 @@
 <style>
 	.nav-bar {
 		--transparency: 100%;
-
-		/* Makes shadows in the nav lighter. */
-		--bg-shadow: var(--bg);
-		--bg-dark: var(--bg);
 
 		position: fixed;
 		display: flex;
@@ -98,6 +99,12 @@
 
 		/* Avoids white flash when scrolling. */
 		outline-color: color-mix(in srgb, var(--bg2), transparent 100%);
+	}
+
+	/* Makes shadows of the nav buttons lighter. */
+	.nav-bar :global(.depth-1) {
+		--bg-shadow: var(--bg);
+		--bg-dark: var(--bg);
 	}
 
 	.nav-bar > div {
@@ -181,11 +188,6 @@
 		align-items: center;
 		gap: 0.75em;
 		text-align: center;
-	}
-
-	.theme-select select {
-		box-sizing: border-box;
-		padding: 0.6em 1.2em;
 	}
 
 	@media (max-width: 600px) {

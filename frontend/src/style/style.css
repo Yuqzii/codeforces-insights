@@ -46,8 +46,7 @@ h6 {
 }
 
 button,
-input,
-select {
+input {
 	text-align: center;
 	font-size: inherit;
 	font-family: "Fira Code", Courier, monospace;
@@ -59,15 +58,6 @@ select {
 button,
 input {
 	padding: 0.75em 1.5em;
-}
-
-select {
-	padding: 0.5em 1em;
-	appearance: none;
-}
-
-select:focus {
-	outline: none;
 }
 
 button:hover {
