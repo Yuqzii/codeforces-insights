@@ -70,6 +70,7 @@ type VirtualPerformance struct {
 var (
 	ErrUnknownContestType    = errors.New("unknown contest type")
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
+	errNoContestants         = errors.New("no stored contestants")
 )
 
 // Calculates the user's performance and virtual rating timeline starting from their first virtual
@@ -96,19 +97,26 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 	}
 
 	rating := stats.InitialRating
+	addOfficial := func(off codeforces.RatingChange) error {
+		perf, err := vt.officialPerformance(ctx, off, rating)
+		if err != nil {
+			if errors.Is(err, errNoContestants) {
+				log.Printf("skipping official contest %d: %v\n", off.ContestID, err)
+				return nil
+			}
+			return err
+		}
+		rating = perf.VirtualRating
+		perfs = append(perfs, perf)
+		return nil
+	}
+
 	for _, data := range virtuals {
 		for len(official) > 0 && official[0].Timestamp <= data.startTime {
 			if len(perfs) == 0 {
 				rating = official[0].NewRating
-			} else {
-				perf, ok, err := vt.officialPerformance(ctx, official[0], rating)
-				if err != nil {
-					return nil, err
-				}
-				if ok {
-					rating = perf.VirtualRating
-					perfs = append(perfs, perf)
-				}
+			} else if err := addOfficial(official[0]); err != nil {
+				return nil, err
 			}
 			official = official[1:]
 		}
@@ -143,13 +151,8 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 
 	if len(perfs) > 0 {
 		for _, off := range official {
-			perf, ok, err := vt.officialPerformance(ctx, off, rating)
-			if err != nil {
+			if err := addOfficial(off); err != nil {
 				return nil, err
-			}
-			if ok {
-				rating = perf.VirtualRating
-				perfs = append(perfs, perf)
 			}
 		}
 	}
@@ -159,15 +162,14 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 
 func (vt *VirtualTracker) officialPerformance(
 	ctx context.Context, off codeforces.RatingChange, rating int,
-) (VirtualPerformance, bool, error) {
+) (VirtualPerformance, error) {
 	contestants, contest, err := vt.results.GetContestResults(ctx, off.ContestID)
 	if err != nil {
-		return VirtualPerformance{}, false, fmt.Errorf(
+		return VirtualPerformance{}, fmt.Errorf(
 			"getting results for contest %d: %w", off.ContestID, err)
 	}
 	if len(contestants) == 0 {
-		log.Printf("skipping official contest %d: no stored contestants\n", off.ContestID)
-		return VirtualPerformance{}, false, nil
+		return VirtualPerformance{}, errNoContestants
 	}
 
 	tied := 0
@@ -188,7 +190,7 @@ func (vt *VirtualTracker) officialPerformance(
 		VirtualRating: rating + delta,
 		Timestamp:     off.Timestamp,
 		IsVirtual:     false,
-	}, true, nil
+	}, nil
 }
 
 // Finds the best and worst rank among everyone with the same score as the virtual participant,
