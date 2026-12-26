@@ -11,6 +11,7 @@ type Problem struct {
 	Index     string   `json:"index" db:"index"`
 	Rating    int      `json:"rating" db:"rating"`
 	Tags      []string `json:"tags" db:"tags"`
+	Points    float32  `json:"points,omitempty" db:"-"`
 }
 
 func (c *client) GetProblems(ctx context.Context) ([]Problem, error) {
