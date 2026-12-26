@@ -13,7 +13,7 @@ import (
 
 type fakeContestProvider struct {
 	list      func() ([]codeforces.Contest, error)
-	standings func(int) ([]codeforces.Contestant, *codeforces.Contest, error)
+	standings func(int) (*codeforces.Standings, error)
 	ratings   func(int) ([]codeforces.RatingChange, error)
 }
 
@@ -21,7 +21,9 @@ func (f fakeContestProvider) GetContests(context.Context) ([]codeforces.Contest,
 	return f.list()
 }
 
-func (f fakeContestProvider) GetContestStandings(_ context.Context, id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+func (f fakeContestProvider) GetContestStandings(
+	_ context.Context, id int,
+) (*codeforces.Standings, error) {
 	return f.standings(id)
 }
 
@@ -89,9 +91,9 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 				contest.StartTime = contest.StartTime.Add(-30 * 24 * time.Hour)
 			}
 			provider := fakeContestProvider{
-				standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+				standings: func(id int) (*codeforces.Standings, error) {
 					require.Equal(t, contest.ID, id)
-					return nil, nil, tt.standingsErr
+					return &codeforces.Standings{}, tt.standingsErr
 				},
 				ratings: func(id int) ([]codeforces.RatingChange, error) {
 					require.NoError(t, tt.standingsErr, "ratings fetched without standings")
@@ -121,12 +123,14 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 	ctx := t.Context()
 	contest := codeforces.Contest{ID: 23}
-	standings := []codeforces.Contestant{{Rank: 2, Points: 500, MemberHandles: []string{"tourist"}}}
+	standings := &codeforces.Standings{Contestants: []codeforces.Contestant{
+		{Rank: 2, Points: 500, MemberHandles: []string{"tourist"}},
+	}}
 	ratings := []codeforces.RatingChange{{Rank: 1, OldRating: 1600, NewRating: 1700, Handle: "tourist"}}
 	provider := fakeContestProvider{
-		standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+		standings: func(id int) (*codeforces.Standings, error) {
 			require.Equal(t, contest.ID, id)
-			return standings, nil, nil
+			return standings, nil
 		},
 		ratings: func(id int) ([]codeforces.RatingChange, error) {
 			require.Equal(t, contest.ID, id)

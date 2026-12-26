@@ -21,7 +21,7 @@ type fetcher struct {
 
 type ContestProvider interface {
 	GetContests(context.Context) ([]codeforces.Contest, error)
-	GetContestStandings(ctx context.Context, id int) ([]codeforces.Contestant, *codeforces.Contest, error)
+	GetContestStandings(ctx context.Context, id int) (*codeforces.Standings, error)
 	GetContestRatingChanges(ctx context.Context, id int) ([]codeforces.RatingChange, error)
 }
 

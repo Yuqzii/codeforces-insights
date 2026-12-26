@@ -37,10 +37,10 @@ func TestRunContestsSelection(t *testing.T) {
 						{ID: 3, Phase: "BEFORE"},
 					}, nil
 				},
-				standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+				standings: func(id int) (*codeforces.Standings, error) {
 					require.Equal(t, tt.wantListCalls, listCalls)
 					fetched = append(fetched, id)
-					return nil, nil, nil
+					return &codeforces.Standings{}, nil
 				},
 				ratings: func(int) ([]codeforces.RatingChange, error) {
 					return nil, codeforces.ErrRatingChangesUnavailable
@@ -98,12 +98,12 @@ func TestRunContestsRetryAndAccounting(t *testing.T) {
 			}
 			return contests, nil
 		},
-		standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+		standings: func(id int) (*codeforces.Standings, error) {
 			require.NotEmpty(t, attempts, "unexpected fetch for contest %d", id)
 			a := attempts[0]
 			attempts = attempts[1:]
 			require.Equal(t, a.id, id)
-			return nil, nil, a.err
+			return &codeforces.Standings{}, a.err
 		},
 		ratings: func(id int) ([]codeforces.RatingChange, error) {
 			ratingCalls = append(ratingCalls, id)

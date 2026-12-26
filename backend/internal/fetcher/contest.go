@@ -16,7 +16,7 @@ var (
 )
 
 func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest) error {
-	contestants, _, err := f.contestProvider.GetContestStandings(ctx, contest.ID)
+	standings, err := f.contestProvider.GetContestStandings(ctx, contest.ID)
 	if err != nil {
 		if contestIsOld(contest) && errors.Is(err, codeforces.ErrContestNotFound) {
 			// This is likely a contest whose standings are not publicly available,
@@ -62,7 +62,7 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 		return fmt.Errorf("contest %d: %w", contest.ID, ErrNoRatingInfo)
 	}
 
-	contestants = codeforces.MergeRatingsWithStandings(ratings, contestants)
+	contestants := codeforces.MergeRatingsWithStandings(ratings, standings.Contestants)
 
 	return f.insertContestDB(ctx, contest, contestants)
 }
