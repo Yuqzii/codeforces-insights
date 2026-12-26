@@ -1,0 +1,24 @@
+import { getSession, logout } from "./api.js";
+import { RequestState } from "./request-state.svelte.js";
+import { takeURLParam } from "./search.js";
+
+// The data is null when the user is not logged in.
+export const session = new RequestState();
+export const login = $state({ failed: false });
+
+export function loadSession() {
+	session.start();
+	getSession()
+		.then(data => session.succeed(data))
+		.catch(err => session.fail(err));
+}
+
+export async function logOut() {
+	await logout();
+	session.reset();
+}
+
+// The backend redirects here with login=failed if the user could not be logged in.
+export function readLoginResult() {
+	login.failed = takeURLParam("login") === "failed";
+}

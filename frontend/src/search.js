@@ -8,6 +8,17 @@ export function searchFromURL(onReveal) {
 	if (handle) searchUser(handle, onReveal);
 }
 
+// Removes the parameter from the URL, so it is not there after a reload.
+export function takeURLParam(key) {
+	const url = new URL(window.location.href);
+	const val = url.searchParams.get(key);
+	if (val === null) return null;
+
+	url.searchParams.delete(key);
+	window.history.replaceState(null, "", url.toString());
+	return val;
+}
+
 export function searchUser(input, onReveal) {
 	const handle = input.trim();
 	if (!handle) return;

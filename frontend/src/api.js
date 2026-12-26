@@ -1,5 +1,7 @@
 const url = "https://codeforces.com/api/"
 
+export const LOGIN_URL = `${process.env.API_URL}/auth/login`;
+
 async function cfFetch(endpoint, signal) {
 	try {
 		const resp = await fetch(url + endpoint, { signal });
@@ -38,6 +40,21 @@ export async function getPerformance(handle, ratingHistory, signal) {
 	if (!resp.ok) throw new Error(`performance response not ok: ${await resp.text()}`);
 	const data = await resp.json();
 	return data;
+}
+
+// Returns null if the user is not logged in.
+export async function getSession() {
+	const resp = await fetch(`${process.env.API_URL}/auth/me`, { credentials: "include" });
+	if (!resp.ok) throw new Error(`session response not ok: ${await resp.text()}`);
+	return resp.status === 204 ? null : await resp.json();
+}
+
+export async function logout() {
+	const resp = await fetch(`${process.env.API_URL}/auth/logout`, {
+		method: "POST",
+		credentials: "include",
+	});
+	if (!resp.ok) throw new Error(`logout response not ok: ${await resp.text()}`);
 }
 
 export async function getPercentile(rating, signal) {

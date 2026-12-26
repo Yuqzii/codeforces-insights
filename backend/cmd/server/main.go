@@ -5,8 +5,10 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
+	"github.com/yuqzii/codeforces-insights/internal/auth"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 	"github.com/yuqzii/codeforces-insights/internal/db"
 	"github.com/yuqzii/codeforces-insights/internal/handlers"
@@ -25,6 +27,13 @@ const (
 )
 
 func main() {
+	authCfg := auth.Config{
+		ClientID:     requireEnv("CF_OAUTH_CLIENT_ID"),
+		ClientSecret: requireEnv("CF_OAUTH_CLIENT_SECRET"),
+		RedirectURI:  requireEnv("CF_OAUTH_REDIRECT_URI"),
+	}
+	frontendURL := strings.TrimSuffix(requireEnv("FRONTEND_URL"), "/")
+
 	log.Println("Connecting to database...")
 	dbName := os.Getenv("POSTGRES_DB")
 	dbUser := os.Getenv("POSTGRES_USER")
@@ -67,9 +76,18 @@ func main() {
 	mux.HandleFunc("POST /performance", h.HandlePerformance)
 	mux.HandleFunc("GET /percentile/{rating}", h.HandlePercentile)
 	mux.HandleFunc("POST /recommend", h.HandleRecommend)
+	handlers.NewAuth(auth.New(authCfg, db), frontendURL).Register(mux)
 
 	handler := handlers.WithCORS(mux)
 
 	log.Println("Server listening on port 8080")
 	log.Fatalln(http.ListenAndServe(":8080", handler))
+}
+
+func requireEnv(key string) string {
+	val := os.Getenv(key)
+	if val == "" {
+		log.Fatalf("Environment variable %s must be set", key)
+	}
+	return val
 }

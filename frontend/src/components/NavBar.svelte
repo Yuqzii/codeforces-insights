@@ -1,4 +1,6 @@
 <script>
+	import Dropdown from "./Dropdown.svelte";
+	import LoginMenu from "./LoginMenu.svelte";
 	import { getColors } from "../chart-state.svelte.js";
 	import { search } from "../search-state.svelte.js";
 
@@ -9,10 +11,18 @@
 		{ value: "theme-high-contrast", label: "High Contrast" },
 	];
 
-	const { onSearch } = $props();
+	const { onSearch, onProfile } = $props();
 
 	let scrollY = $state(0);
 	let theme = $state(loadTheme());
+
+	const themeItems = $derived(THEMES.map((t) => ({
+		label: t.label,
+		selected: t.value === theme,
+		onSelect: () => {
+			theme = t.value;
+		},
+	})));
 
 	function loadTheme() {
 		let saved;
@@ -56,17 +66,16 @@
 			bind:value={search.handle}
 			onchange={() => onSearch(search.handle)}
 		/>
-		<div class="theme-select">
-			<label for="theme-select">Theme:</label>
-			<select
-				id="theme-select"
-				class="depth-1 depth1-interactive"
-				bind:value={theme}
-			>
-				{#each THEMES as option (option.value)}
-					<option value={option.value}>{option.label}</option>
-				{/each}
-			</select>
+		<div class="nav-right">
+			<div class="theme-select">
+				<span>Theme:</span>
+				<Dropdown
+					name="Theme"
+					label={THEMES.find((t) => t.value === theme).label}
+					items={themeItems}
+				/>
+			</div>
+			<LoginMenu {onProfile} />
 		</div>
 	</div>
 </div>
@@ -74,10 +83,6 @@
 <style>
 	.nav-bar {
 		--transparency: 100%;
-
-		/* Makes shadows in the nav lighter. */
-		--bg-shadow: var(--bg);
-		--bg-dark: var(--bg);
 
 		position: fixed;
 		display: flex;
@@ -98,6 +103,12 @@
 
 		/* Avoids white flash when scrolling. */
 		outline-color: color-mix(in srgb, var(--bg2), transparent 100%);
+	}
+
+	/* Makes shadows of the nav buttons lighter. */
+	.nav-bar :global(.depth-1) {
+		--bg-shadow: var(--bg);
+		--bg-dark: var(--bg);
 	}
 
 	.nav-bar > div {
@@ -174,6 +185,13 @@
 		translate: 50% -6em;
 	}
 
+	.nav-right {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75em;
+	}
+
 	.theme-select {
 		display: flex;
 		flex-direction: row;
@@ -183,9 +201,36 @@
 		text-align: center;
 	}
 
-	.theme-select select {
-		box-sizing: border-box;
-		padding: 0.6em 1.2em;
+	@media (max-width: 1350px) {
+		.theme-select span {
+			display: none;
+		}
+	}
+
+	/* Not enough room to center the input without overlapping the sides. */
+	@media (max-width: 1000px) {
+		.nav-bar > div {
+			gap: 0.75em;
+		}
+
+		.handle-input-nav {
+			position: static;
+			translate: none;
+			flex: 1;
+			min-width: 0;
+			max-width: 15em;
+			margin: 0 auto;
+		}
+
+		.handle-input-nav.hidden {
+			translate: 0 -6em;
+		}
+	}
+
+	@media (max-width: 750px) {
+		.theme-select {
+			display: none;
+		}
 	}
 
 	@media (max-width: 600px) {
@@ -194,7 +239,7 @@
 			--transparency: 100%;
 			backdrop-filter: none;
 			outline: none;
-			height: 3em;
+			height: var(--nav-height);
 		}
 
 		nav {
@@ -202,12 +247,8 @@
 		}
 
 		.handle-input-nav {
+			max-width: 60vw;
 			font-size: 1.2rem;
-			width: 60vw;
-		}
-
-		.theme-select {
-			display: none;
 		}
 	}
 </style>
