@@ -46,6 +46,32 @@ func NewAuth(auth AuthProvider, frontendURL string) *AuthHandler {
 	}
 }
 
+type userHandler func(w http.ResponseWriter, r *http.Request, user *db.User)
+
+func (h *AuthHandler) currentUser(r *http.Request) (*db.User, error) {
+	cookie, err := r.Cookie(sessionCookie)
+	if err != nil {
+		return nil, db.ErrSessionNotFound
+	}
+	return h.auth.GetUser(r.Context(), cookie.Value)
+}
+
+func (h *AuthHandler) RequireUser(next userHandler) http.HandlerFunc {
+	return noStore(func(w http.ResponseWriter, r *http.Request) {
+		user, err := h.currentUser(r)
+		if errors.Is(err, db.ErrSessionNotFound) {
+			http.Error(w, "Not logged in", http.StatusUnauthorized)
+			return
+		}
+		if err != nil {
+			http.Error(w, "Failure getting session", http.StatusInternalServerError)
+			log.Printf("Error getting session: %v\n", err)
+			return
+		}
+		next(w, r, user)
+	})
+}
+
 // Register adds all auth endpoints to mux.
 func (h *AuthHandler) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /auth/login", noStore(h.HandleLogin))
@@ -94,13 +120,7 @@ func (h *AuthHandler) HandleCallback(w http.ResponseWriter, r *http.Request) {
 
 // Responds with the logged in user, or no content if the user is not logged in.
 func (h *AuthHandler) HandleMe(w http.ResponseWriter, r *http.Request) {
-	cookie, err := r.Cookie(sessionCookie)
-	if err != nil {
-		w.WriteHeader(http.StatusNoContent)
-		return
-	}
-
-	user, err := h.auth.GetUser(r.Context(), cookie.Value)
+	user, err := h.currentUser(r)
 	if err != nil {
 		if errors.Is(err, db.ErrSessionNotFound) {
 			w.WriteHeader(http.StatusNoContent)

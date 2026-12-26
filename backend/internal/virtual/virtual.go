@@ -76,7 +76,7 @@ func (v *VirtualTracker) CheckVirtualContests(ctx context.Context, handle string
 		if err != nil {
 			if errors.Is(err, ErrIOIContestUnsupported) {
 				// IOI contests are unsupported for now, but we still log for visibility.
-				log.Printf("attempted virtual check for IOI-type contest %d: %v", contests[i].ID, err)
+				log.Printf("attempted virtual check for IOI-type contest %d: %v\n", contests[i].ID, err)
 				continue
 			}
 			return nil, fmt.Errorf("calculating data for contest %d: %w", contests[i].ID, err)
