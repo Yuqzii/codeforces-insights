@@ -13,7 +13,7 @@ import (
 
 type fakeContestProvider struct {
 	list      func() ([]codeforces.Contest, error)
-	standings func(int) ([]codeforces.Contestant, *codeforces.Contest, error)
+	standings func(int) (*codeforces.Standings, error)
 	ratings   func(int) ([]codeforces.RatingChange, error)
 }
 
@@ -21,7 +21,9 @@ func (f fakeContestProvider) GetContests(context.Context) ([]codeforces.Contest,
 	return f.list()
 }
 
-func (f fakeContestProvider) GetContestStandings(_ context.Context, id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+func (f fakeContestProvider) GetContestStandings(
+	_ context.Context, id int,
+) (*codeforces.Standings, error) {
 	return f.standings(id)
 }
 
@@ -30,11 +32,12 @@ func (f fakeContestProvider) GetContestRatingChanges(_ context.Context, id int) 
 }
 
 type fakeContestRepository struct {
-	upsert    func(*codeforces.Contest) (int, error)
-	upsertTx  func(db.Querier, *codeforces.Contest) (int, error)
-	insert    func(db.Querier, []codeforces.Contestant, int) error
-	existing  func([]int) (map[int]struct{}, error)
-	findStale func(time.Duration) ([]int, error)
+	upsert         func(*codeforces.Contest) (int, error)
+	upsertTx       func(db.Querier, *codeforces.Contest) (int, error)
+	insert         func(db.Querier, []codeforces.Contestant, int) error
+	upsertProblems func(db.Querier, []codeforces.Problem, int) error
+	existing       func([]int) (map[int]struct{}, error)
+	findStale      func(time.Duration) ([]int, error)
 }
 
 func (f fakeContestRepository) UpsertContest(_ context.Context, c *codeforces.Contest) (int, error) {
@@ -47,6 +50,12 @@ func (f fakeContestRepository) UpsertContestTx(_ context.Context, q db.Querier, 
 
 func (f fakeContestRepository) InsertContestResultsTx(_ context.Context, q db.Querier, rows []codeforces.Contestant, id int) error {
 	return f.insert(q, rows, id)
+}
+
+func (f fakeContestRepository) UpsertContestProblemsTx(
+	_ context.Context, q db.Querier, problems []codeforces.Problem, id int,
+) error {
+	return f.upsertProblems(q, problems, id)
 }
 
 func (f fakeContestRepository) ContestsExists(_ context.Context, ids []int) (map[int]struct{}, error) {
@@ -89,9 +98,9 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 				contest.StartTime = contest.StartTime.Add(-30 * 24 * time.Hour)
 			}
 			provider := fakeContestProvider{
-				standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+				standings: func(id int) (*codeforces.Standings, error) {
 					require.Equal(t, contest.ID, id)
-					return nil, nil, tt.standingsErr
+					return &codeforces.Standings{}, tt.standingsErr
 				},
 				ratings: func(id int) ([]codeforces.RatingChange, error) {
 					require.NoError(t, tt.standingsErr, "ratings fetched without standings")
@@ -121,12 +130,17 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 	ctx := t.Context()
 	contest := codeforces.Contest{ID: 23}
-	standings := []codeforces.Contestant{{Rank: 2, Points: 500, MemberHandles: []string{"tourist"}}}
+	standings := &codeforces.Standings{
+		Contestants: []codeforces.Contestant{
+			{Rank: 2, Points: 500, MemberHandles: []string{"tourist"}},
+		},
+		Problems: []codeforces.Problem{{ContestID: 23, Index: "A", Points: 500}},
+	}
 	ratings := []codeforces.RatingChange{{Rank: 1, OldRating: 1600, NewRating: 1700, Handle: "tourist"}}
 	provider := fakeContestProvider{
-		standings: func(id int) ([]codeforces.Contestant, *codeforces.Contest, error) {
+		standings: func(id int) (*codeforces.Standings, error) {
 			require.Equal(t, contest.ID, id)
-			return standings, nil, nil
+			return standings, nil
 		},
 		ratings: func(id int) ([]codeforces.RatingChange, error) {
 			require.Equal(t, contest.ID, id)
@@ -151,6 +165,13 @@ func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 			}}, rows)
 			return nil
 		},
+		upsertProblems: func(gotQ db.Querier, problems []codeforces.Problem, id int) error {
+			calls = append(calls, "upsert problems")
+			require.Same(t, q, gotQ)
+			require.Equal(t, 42, id)
+			require.Equal(t, standings.Problems, problems)
+			return nil
+		},
 	}
 	tx := fakeTxManager(func(gotCtx context.Context, run func(db.Querier) error) error {
 		require.Equal(t, ctx, gotCtx)
@@ -161,7 +182,9 @@ func TestFetchContestSavesMergedResultsInTransaction(t *testing.T) {
 	})
 	f := New(provider, repo, nil, nil, tx)
 	require.NoError(t, f.FetchContest(ctx, &contest))
-	require.Equal(t, []string{"transaction started", "upsert", "insert", "transaction finished"}, calls)
+	require.Equal(t, []string{
+		"transaction started", "upsert", "insert", "upsert problems", "transaction finished",
+	}, calls)
 }
 
 func TestFindContestsToUpdate(t *testing.T) {

@@ -7,8 +7,7 @@ import (
 )
 
 type API interface {
-	GetContestStandings(ctx context.Context, id int) (
-		[]codeforces.Contestant, *codeforces.Contest, error)
+	GetContestStandings(ctx context.Context, id int) (*codeforces.Standings, error)
 	GetContestRatingChanges(ctx context.Context, id int) ([]codeforces.RatingChange, error)
 	GetRatingChanges(ctx context.Context, handle string) ([]codeforces.RatingChange, error)
 }

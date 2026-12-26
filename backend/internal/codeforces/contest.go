@@ -33,6 +33,12 @@ type Contest struct {
 	Phase     string    `json:"phase"`
 }
 
+type Standings struct {
+	Contestants []Contestant `json:"rows"`
+	Contest     Contest      `json:"contest"`
+	Problems    []Problem    `json:"problems"`
+}
+
 var (
 	ErrNoStandings     = errors.New("could not find standings")
 	ErrContestNotFound = errors.New("contest not found")
@@ -40,32 +46,27 @@ var (
 	contestNotFoundRegex = regexp.MustCompile(`Contest with id \d+ not found`)
 )
 
-func (c *client) GetContestStandings(ctx context.Context, id int) ([]Contestant, *Contest, error) {
+func (c *client) GetContestStandings(ctx context.Context, id int) (*Standings, error) {
 	endpoint := "contest.standings?"
 	params := url.Values{}
 	params.Set("contestId", strconv.Itoa(id))
 
-	// Codeforces returns an object instead of a list for this endpoint.
-	type result struct {
-		Contestants []Contestant `json:"rows"`
-		Contest     Contest      `json:"contest"`
-	}
-	apiResp, err := fetch[result](ctx, c, endpoint+params.Encode(), "contest standings")
+	apiResp, err := fetch[Standings](ctx, c, endpoint+params.Encode(), "contest standings")
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
 
 	if apiResp.Status != "OK" {
 		if contestNotFoundRegex.MatchString(apiResp.Comment) {
-			return nil, nil, fmt.Errorf("%w: %w: %s", ErrCodeforcesReturnedFail,
+			return nil, fmt.Errorf("%w: %w: %s", ErrCodeforcesReturnedFail,
 				ErrContestNotFound, apiResp.Comment,
 			)
 		}
 
-		return nil, nil, apiResp.failure()
+		return nil, apiResp.failure()
 	}
 
-	return apiResp.Result.Contestants, &apiResp.Result.Contest, nil
+	return &apiResp.Result, nil
 }
 
 func (c *client) GetContests(ctx context.Context) ([]Contest, error) {

@@ -27,7 +27,7 @@ func (s *Store) GetContestResults(ctx context.Context, id int) (
 		log.Printf("unexpected error querying db: %v\ntrying api", err)
 	}
 
-	contestants, contest, err = s.api.GetContestStandings(ctx, id)
+	standings, err := s.api.GetContestStandings(ctx, id)
 	if err != nil {
 		return nil, nil, fmt.Errorf("getting contest standings from api: %w", err)
 	}
@@ -37,9 +37,9 @@ func (s *Store) GetContestResults(ctx context.Context, id int) (
 		return nil, nil, fmt.Errorf("getting contest ratings from api: %w", err)
 	}
 
-	contestants = codeforces.MergeRatingsWithStandings(ratings, contestants)
+	contestants = codeforces.MergeRatingsWithStandings(ratings, standings.Contestants)
 
-	return contestants, contest, nil
+	return contestants, &standings.Contest, nil
 }
 
 // First tries the DB, if unsuccessful tries the API.

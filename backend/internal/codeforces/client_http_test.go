@@ -51,6 +51,7 @@ func TestObjectResultEndpoints(t *testing.T) {
 		"contest.standings": {body: `{"status":"OK","result":{
 			"contest":{"id":9,"name":"Round (Div. 1)","startTimeSeconds":10,"durationSeconds":60,
 				"phase":"FINISHED"},
+			"problems":[{"contestId":9,"index":"A","name":"q","rating":900,"tags":["dp"]}],
 			"rows":[{"rank":1,"points":3.5,"penalty":4,"party":{"participantId":42,
 				"participantType":"CONTESTANT","members":[{"handle":"a"}]}}]}}`},
 		"problemset.problems": {body: `{"status":"OK","result":{
@@ -59,15 +60,21 @@ func TestObjectResultEndpoints(t *testing.T) {
 	})
 	ctx := context.Background()
 
-	contestants, contest, err := c.GetContestStandings(ctx, 9)
+	standings, err := c.GetContestStandings(ctx, 9)
 	require.NoError(t, err)
-	require.Equal(t, []Contestant{{
-		Rank: 1, Points: 3.5, Penalty: 4, ID: 42, Type: "CONTESTANT", MemberHandles: []string{"a"},
-	}}, contestants)
-	require.Equal(t, &Contest{
-		ID: 9, Div: 1, Duration: 60, StartTime: time.Unix(10, 0), Name: "Round (Div. 1)",
-		Phase: "FINISHED",
-	}, contest)
+	require.Equal(t, &Standings{
+		Contestants: []Contestant{{
+			Rank: 1, Points: 3.5, Penalty: 4, ID: 42, Type: "CONTESTANT",
+			MemberHandles: []string{"a"},
+		}},
+		Contest: Contest{
+			ID: 9, Div: 1, Duration: 60, StartTime: time.Unix(10, 0), Name: "Round (Div. 1)",
+			Phase: "FINISHED",
+		},
+		Problems: []Problem{{
+			ContestID: 9, Index: "A", Name: "q", Rating: 900, Tags: []string{"dp"},
+		}},
+	}, standings)
 
 	problems, err := c.GetProblems(ctx)
 	require.NoError(t, err)
@@ -97,7 +104,7 @@ func TestEndpointSentinels(t *testing.T) {
 	require.EqualError(t, err,
 		"Codeforces returned status FAILED: handle: User with handle x not found")
 
-	_, _, err = c.GetContestStandings(ctx, 99)
+	_, err = c.GetContestStandings(ctx, 99)
 	require.ErrorIs(t, err, ErrCodeforcesReturnedFail)
 	require.ErrorIs(t, err, ErrContestNotFound)
 	require.EqualError(t, err, "Codeforces returned status FAILED: contest not found: "+
