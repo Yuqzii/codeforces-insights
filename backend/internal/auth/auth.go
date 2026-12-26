@@ -25,6 +25,12 @@ const (
 
 var ErrInvalidIDToken = errors.New("invalid ID token")
 
+type Config struct {
+	ClientID     string
+	ClientSecret string
+	RedirectURI  string // Must exactly match one of the URIs registered on Codeforces.
+}
+
 type SessionRepository interface {
 	CreateSession(ctx context.Context, s db.Session) error
 	// Should return db.ErrSessionNotFound if the session does not exist or has expired.

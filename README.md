@@ -86,7 +86,7 @@ If you wish to run the frontend in addition to the server, you must enable the `
 This can be done by adding `COMPOSE_PROFILES=frontend` to `.env`.
 
 #### Login
-Logging in with Codeforces is optional, and is disabled if any of these variables are missing:
+These are needed for logging in with Codeforces, and the server will not start without them:
 - `CF_OAUTH_CLIENT_ID` and `CF_OAUTH_CLIENT_SECRET`, from an OAuth app created in the Codeforces API settings.
 - `CF_OAUTH_REDIRECT_URI`, must exactly match a redirect URI of the OAuth app.\
 Use `https://localhost/api/auth/callback` for the dev environment.
