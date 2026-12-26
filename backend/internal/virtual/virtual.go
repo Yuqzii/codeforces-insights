@@ -49,8 +49,8 @@ type VirtualCalculationData struct {
 }
 
 type VirtualPerformance struct {
-	contestID   int
-	performance int
+	ContestID   int `json:"contestId"`
+	Performance int `json:"performance"`
 }
 
 var (
@@ -86,8 +86,8 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 
 		seed := stats.CalculateSeed(contestants, contest)
 		perfs = append(perfs, VirtualPerformance{
-			contestID:   data.contestID,
-			performance: seed.CalculateOutsiderPerformance(rank),
+			ContestID:   data.contestID,
+			Performance: seed.CalculateOutsiderPerformance(rank),
 		})
 	}
 

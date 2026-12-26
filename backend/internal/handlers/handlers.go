@@ -15,13 +15,20 @@ type Handler struct {
 	perf       PerformanceProvider
 	percentile PercentileProvider
 	rec        RecommendationProvider
+	virtual    VirtualProvider
 }
 
-func New(perf PerformanceProvider, percentile PercentileProvider, rec RecommendationProvider) *Handler {
+func New(
+	perf PerformanceProvider,
+	percentile PercentileProvider,
+	rec RecommendationProvider,
+	virtual VirtualProvider,
+) *Handler {
 	return &Handler{
 		perf:       perf,
 		percentile: percentile,
 		rec:        rec,
+		virtual:    virtual,
 	}
 }
 
