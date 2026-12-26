@@ -14,6 +14,12 @@ stop:
 fetch: 
 	docker compose run --build --rm fetcher $(ARGS)
 
+STEPS=1
+migrate-down:
+	docker compose run --build --rm --entrypoint sh migrate -c 'migrate -path=/migrations/ \
+		-database "postgres://$$POSTGRES_USER:$$POSTGRES_PASSWORD@postgres:5432/$$POSTGRES_DB?sslmode=disable" \
+		down $(STEPS)'
+
 lint:
 	cd backend && golangci-lint run
 	cd frontend && npm run lint
