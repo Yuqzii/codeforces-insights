@@ -276,7 +276,7 @@
 		}
 
 		.hero h1 {
-			font-size: 5em;
+			font-size: min(5em, 18vw);
 			text-align: center;
 		}
 
@@ -291,8 +291,19 @@
 			margin: 2em 0 1.5em 0;
 		}
 
+		.user-form-container {
+			max-width: 100%;
+		}
+
 		.user-form {
 			font-size: 1.5em;
+			max-width: 100%;
+		}
+
+		.user-form input {
+			min-width: 0;
+			max-width: 100%;
+			box-sizing: border-box;
 		}
 
 		.user-form button {

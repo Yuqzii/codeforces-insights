@@ -40,7 +40,7 @@
 
 	@media (max-width: 600px) {
 		div {
-			grid-template-columns: 1fr;
+			grid-template-columns: minmax(0, 1fr);
 			grid-auto-rows: 55vh;
 			grid-template-areas:
 				"user-info"
