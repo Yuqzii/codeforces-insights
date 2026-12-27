@@ -17,6 +17,10 @@ type SubmissionsProvider interface {
 	GetSubmissions(ctx context.Context, handle string) ([]codeforces.Submission, error)
 }
 
+type RatingChangesProvider interface {
+	GetRatingChanges(ctx context.Context, handle string) ([]codeforces.RatingChange, error)
+}
+
 type ContestsProvider interface {
 	ContestsWithIDs(ctx context.Context, ids []int) ([]codeforces.Contest, error)
 }
@@ -28,17 +32,20 @@ type ResultsProvider interface {
 
 type VirtualTracker struct {
 	subs     SubmissionsProvider
+	ratings  RatingChangesProvider
 	contests ContestsProvider
 	results  ResultsProvider
 }
 
 func NewTracker(
 	subsProvider SubmissionsProvider,
+	ratingsProvider RatingChangesProvider,
 	contestProvider ContestsProvider,
 	resultsProvider ResultsProvider,
 ) *VirtualTracker {
 	return &VirtualTracker{
 		subs:     subsProvider,
+		ratings:  ratingsProvider,
 		contests: contestProvider,
 		results:  resultsProvider,
 	}
@@ -48,20 +55,30 @@ type VirtualCalculationData struct {
 	contestID int
 	points    float32
 	penalty   int // Only useful for ICPC type contests.
+	startTime int // When the user started the virtual contest.
 }
 
 type VirtualPerformance struct {
-	ContestID   int `json:"contestId"`
-	Performance int `json:"performance"`
+	ContestID     int  `json:"contestId"`
+	Performance   int  `json:"performance"`
+	RatingDelta   int  `json:"ratingDelta"`
+	VirtualRating int  `json:"virtualRating"` // Rating after the contest.
+	Timestamp     int  `json:"timestamp"`     // Start time for virtual, rating update time for official.
+	IsVirtual     bool `json:"isVirtual"`
 }
 
 var (
 	ErrUnknownContestType    = errors.New("unknown contest type")
 	ErrIOIContestUnsupported = errors.New("IOI-type contests are currently not supported")
+	errNoContestants         = errors.New("no stored contestants")
+	errNoKnownScores         = errors.New("no known scores")
 )
 
-// Calculates the user's performance in each of their virtual contests. Contests where no
-// contestant has a known score are left out, as the user can't be ranked in them.
+// Calculates the user's performance and virtual rating timeline starting from their first virtual
+// contest, including subsequent official contests in chronological order. The timeline starts from
+// the user's official rating right before their first virtual contest (or stats.InitialRating if
+// unrated), and each contest's delta is calculated from the running virtual rating.
+// Virtual contests where no contestant has a known score are left out, as the user can't be ranked.
 func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle string) (
 	[]VirtualPerformance, error,
 ) {
@@ -69,54 +86,182 @@ func (vt *VirtualTracker) CalculatePerformances(ctx context.Context, handle stri
 	if err != nil {
 		return nil, fmt.Errorf("checking virtual contests: %w", err)
 	}
+	if len(virtuals) == 0 {
+		return []VirtualPerformance{}, nil
+	}
 
+	official, err := vt.ratings.GetRatingChanges(ctx, handle)
+	if err != nil && !errors.Is(err, codeforces.ErrNoRating) {
+		return nil, fmt.Errorf("getting official rating changes: %w", err)
+	}
+
+	return vt.buildTimeline(ctx, virtuals, official)
+}
+
+func (vt *VirtualTracker) buildTimeline(
+	ctx context.Context, virtuals []*VirtualCalculationData, official []codeforces.RatingChange,
+) ([]VirtualPerformance, error) {
 	perfs := make([]VirtualPerformance, 0, len(virtuals))
+	rating := stats.InitialRating
+
 	for _, data := range virtuals {
-		// TODO: Currently this runs two db queries per virtual contest.
-		// It would be better to have more specialised queries returning less data,
-		// such that we could have only a couple queries returning all the data for every contest.
-		contestants, contest, err := vt.results.GetContestResults(ctx, data.contestID)
+		for len(official) > 0 && official[0].Timestamp <= data.startTime {
+			if len(perfs) == 0 {
+				rating = official[0].NewRating
+			} else {
+				var err error
+				perfs, rating, err = vt.appendOfficial(ctx, perfs, official[0], rating)
+				if err != nil {
+					return nil, err
+				}
+			}
+			official = official[1:]
+		}
+
+		perf, err := vt.virtualPerformance(ctx, data, rating)
 		if err != nil {
-			return nil, fmt.Errorf("getting results for contest %d: %w", data.contestID, err)
+			if errors.Is(err, errNoKnownScores) {
+				log.Printf("skipping virtual contest %d: %v\n", data.contestID, err)
+				continue
+			}
+			return nil, err
 		}
+		rating = perf.VirtualRating
+		perfs = append(perfs, perf)
+	}
 
-		rank, ok := virtualRank(data, contestants)
-		if !ok {
-			log.Printf("skipping virtual contest %d: no known scores\n", data.contestID)
-			continue
+	if len(perfs) > 0 {
+		for _, off := range official {
+			var err error
+			perfs, rating, err = vt.appendOfficial(ctx, perfs, off, rating)
+			if err != nil {
+				return nil, err
+			}
 		}
-
-		seed := stats.CalculateSeed(contestants, contest)
-		perfs = append(perfs, VirtualPerformance{
-			ContestID:   data.contestID,
-			Performance: seed.CalculateOutsiderPerformance(rank),
-		})
 	}
 
 	return perfs, nil
 }
 
-// Finds the best rank among the contestants that the virtual participant ties or beats.
-// Contestants with unknown scores are ignored, but the stored ranks still account for them.
-// Returns false if no contestant has a known score.
-func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (int, bool) {
-	rank, ok := len(contestants)+1, false
+func (vt *VirtualTracker) appendOfficial(
+	ctx context.Context, perfs []VirtualPerformance, off codeforces.RatingChange, rating int,
+) ([]VirtualPerformance, int, error) {
+	perf, err := vt.officialPerformance(ctx, off, rating)
+	if err != nil {
+		if errors.Is(err, errNoContestants) {
+			log.Printf("skipping official contest %d: %v\n", off.ContestID, err)
+			return perfs, rating, nil
+		}
+		return nil, 0, err
+	}
+	return append(perfs, perf), perf.VirtualRating, nil
+}
+
+func (vt *VirtualTracker) virtualPerformance(
+	ctx context.Context, data *VirtualCalculationData, rating int,
+) (VirtualPerformance, error) {
+	// TODO: Currently this runs two db queries per virtual contest.
+	// It would be better to have more specialised queries returning less data,
+	// such that we could have only a couple queries returning all the data for every contest.
+	contestants, contest, err := vt.results.GetContestResults(ctx, data.contestID)
+	if err != nil {
+		return VirtualPerformance{}, fmt.Errorf(
+			"getting results for contest %d: %w", data.contestID, err)
+	}
+
+	bestRank, worstRank, ok := virtualRank(data, contestants)
+	if !ok {
+		return VirtualPerformance{}, errNoKnownScores
+	}
+
+	seed := stats.CalculateSeed(contestants, contest)
+	inc := seed.EstimateInc(contestants)
+	delta := seed.CalculateOutsiderRatingDelta(worstRank, rating, inc)
+	return VirtualPerformance{
+		ContestID:     data.contestID,
+		Performance:   seed.CalculateOutsiderPerformance(bestRank),
+		RatingDelta:   delta,
+		VirtualRating: rating + delta,
+		Timestamp:     data.startTime,
+		IsVirtual:     true,
+	}, nil
+}
+
+func (vt *VirtualTracker) officialPerformance(
+	ctx context.Context, off codeforces.RatingChange, rating int,
+) (VirtualPerformance, error) {
+	contestants, contest, err := vt.results.GetContestResults(ctx, off.ContestID)
+	if err != nil {
+		return VirtualPerformance{}, fmt.Errorf(
+			"getting results for contest %d: %w", off.ContestID, err)
+	}
+	if len(contestants) == 0 {
+		return VirtualPerformance{}, errNoContestants
+	}
+
+	tied := 0
+	for i := range contestants {
+		if contestants[i].Rank == off.Rank {
+			tied++
+		}
+	}
+	worstRank := off.Rank + max(tied-1, 0)
+
+	seed := stats.CalculateSeed(contestants, contest)
+	inc := seed.EstimateInc(contestants)
+	delta := seed.CalculateRatingDelta(worstRank, rating, off.OldRating, inc)
+	return VirtualPerformance{
+		ContestID:     off.ContestID,
+		Performance:   seed.CalculatePerformance(off.Rank, off.OldRating),
+		RatingDelta:   delta,
+		VirtualRating: rating + delta,
+		Timestamp:     off.Timestamp,
+		IsVirtual:     false,
+	}, nil
+}
+
+// Finds the best and worst rank among everyone with the same score as the virtual participant,
+// themself included. Codeforces displays the best rank, but calculates deltas from the worst.
+// Contestants with unknown scores are ignored when comparing scores, while stored ranks still
+// account for them. Returns false if no contestant has a known score.
+func virtualRank(data *VirtualCalculationData, contestants []codeforces.Contestant) (
+	best, worst int, ok bool,
+) {
+	best, worst = len(contestants)+1, len(contestants)+1
 	points := float64(data.points)
+	tiedRank := 0
 	for i := range contestants {
 		c := &contestants[i]
 		if c.Points == nil || c.Penalty == nil {
 			continue
 		}
 		ok = true
-		if points > *c.Points || (points == *c.Points && data.penalty <= *c.Penalty) {
-			rank = min(rank, c.Rank)
+		// Positive if the virtual participant did better than c.
+		diff := cmp.Or(cmp.Compare(points, *c.Points), cmp.Compare(*c.Penalty, data.penalty))
+		if diff >= 0 {
+			best = min(best, c.Rank)
+		}
+		if diff == 0 {
+			tiedRank = c.Rank
+		} else if diff > 0 {
+			worst = min(worst, c.Rank)
 		}
 	}
-	return rank, ok
+	if tiedRank > 0 {
+		tied := 0
+		for i := range contestants {
+			if contestants[i].Rank == tiedRank {
+				tied++
+			}
+		}
+		worst = min(worst, tiedRank+tied)
+	}
+	return best, worst, ok
 }
 
 // Finds all the times the user has participated in a virtual contest and made at least one
 // submission, along with the data necessary for calculating their final rank.
+// Sorted by when the user started the contests.
 func (vt *VirtualTracker) findVirtualContests(ctx context.Context, handle string) (
 	[]*VirtualCalculationData, error,
 ) {
@@ -156,9 +301,13 @@ func (vt *VirtualTracker) findVirtualContests(ctx context.Context, handle string
 			return nil, fmt.Errorf("calculating data for contest %d: %w", contests[i].ID, err)
 		}
 
+		data.startTime = subsInContest[contests[i].ID][0].Author.StartTime
 		result = append(result, data)
-
 	}
+
+	slices.SortFunc(result, func(a, b *VirtualCalculationData) int {
+		return a.startTime - b.startTime
+	})
 
 	return result, nil
 }

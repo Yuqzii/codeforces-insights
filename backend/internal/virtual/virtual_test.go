@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
+	"github.com/yuqzii/codeforces-insights/internal/stats"
 )
 
 // The first start time where ICPC contests can have a penalty of 10 minutes per attempt.
@@ -179,7 +180,8 @@ func TestFindVirtualContests(t *testing.T) {
 		return codeforces.Submission{
 			ID: id, ContestID: contestID, Verdict: "OK", RelativeTime: 600, PassedTestCount: 10,
 			Problem: codeforces.Problem{Index: "A", Points: 500},
-			Author:  codeforces.Party{ParticipantType: participantType},
+			// Contests with higher IDs were started earlier.
+			Author: codeforces.Party{ParticipantType: participantType, StartTime: 100 - contestID},
 		}
 	}
 	contest := func(id int, contestType codeforces.ContestType) codeforces.Contest {
@@ -188,7 +190,7 @@ func TestFindVirtualContests(t *testing.T) {
 		}
 	}
 
-	t.Run("groups virtual submissions by contest", func(t *testing.T) {
+	t.Run("groups virtual submissions by contest and sorts by start time", func(t *testing.T) {
 		secondProblem := sub(5, 1, "VIRTUAL")
 		secondProblem.Problem.Index = "B"
 		subs := fakeSubmissionsProvider{subs: []codeforces.Submission{
@@ -209,11 +211,11 @@ func TestFindVirtualContests(t *testing.T) {
 			}, nil
 		})
 
-		got, err := NewTracker(subs, contests, nil).findVirtualContests(t.Context(), "tourist")
+		got, err := NewTracker(subs, nil, contests, nil).findVirtualContests(t.Context(), "tourist")
 		require.NoError(t, err)
 		assert.Equal(t, []*VirtualCalculationData{
-			{contestID: 1, points: 960},
-			{contestID: 2, points: 500, penalty: 10},
+			{contestID: 2, points: 500, penalty: 10, startTime: 98},
+			{contestID: 1, points: 960, startTime: 99},
 		}, got)
 	})
 
@@ -236,9 +238,151 @@ func TestFindVirtualContests(t *testing.T) {
 				return []codeforces.Contest{contest(1, "")}, test.contestsErr
 			})
 
-			got, err := NewTracker(subs, contests, nil).findVirtualContests(t.Context(), "tourist")
+			got, err := NewTracker(subs, nil, contests, nil).
+				findVirtualContests(t.Context(), "tourist")
 			assert.ErrorIs(t, err, test.want)
 			assert.Nil(t, got)
 		})
 	}
+}
+
+type fakeRatingsProvider struct {
+	ratings []codeforces.RatingChange
+	err     error
+}
+
+func (f fakeRatingsProvider) GetRatingChanges(context.Context, string) (
+	[]codeforces.RatingChange, error) {
+
+	return f.ratings, f.err
+}
+
+type fakeResultsProvider []codeforces.Contestant
+
+func (f fakeResultsProvider) GetContestResults(_ context.Context, id int) (
+	[]codeforces.Contestant, *codeforces.Contest, error) {
+
+	return f, &codeforces.Contest{ID: id}, nil
+}
+
+func TestCalculatePerformances(t *testing.T) {
+	// Every contest is solved for 480 points, tying with the contestants ranked 40 to 42.
+	const bestRank, worstRank = 40, 43
+	results := make(fakeResultsProvider, 100)
+	for i := range results {
+		points, penalty := float64(1000-10*i), 0
+		rank := i + 1
+		if rank >= bestRank && rank < worstRank {
+			rank, points = bestRank, 480
+		} else if rank >= worstRank {
+			points = float64(400 - i)
+		}
+		results[i] = codeforces.Contestant{
+			Rank: rank, Points: &points, Penalty: &penalty,
+			OldRating: 2200 - 10*i, NewRating: 2190 - 10*i,
+		}
+	}
+
+	// Started in the order 3, 1, 2.
+	startTimes := map[int]int{1: 300, 2: 400, 3: 100}
+	var subs fakeSubmissionsProvider
+	for id, start := range startTimes {
+		subs.subs = append(subs.subs, codeforces.Submission{
+			ID: id, ContestID: id, Verdict: "OK", RelativeTime: 600, PassedTestCount: 10,
+			Problem: codeforces.Problem{Index: "A", Points: 500},
+			Author:  codeforces.Party{ParticipantType: "VIRTUAL", StartTime: start},
+		})
+	}
+	contests := fakeContestsProvider(func(ids []int) ([]codeforces.Contest, error) {
+		var res []codeforces.Contest
+		for _, id := range ids {
+			res = append(res, codeforces.Contest{
+				ID: id, Duration: 7200, Type: codeforces.ContestTypeCF,
+			})
+		}
+		return res, nil
+	})
+
+	seed := stats.CalculateSeed(results, &codeforces.Contest{})
+	inc := seed.EstimateInc(results)
+	virtualPerf := func(id, oldRating int) VirtualPerformance {
+		delta := seed.CalculateOutsiderRatingDelta(worstRank, oldRating, inc)
+		return VirtualPerformance{
+			ContestID: id, Performance: seed.CalculateOutsiderPerformance(bestRank),
+			RatingDelta: delta, VirtualRating: oldRating + delta, Timestamp: startTimes[id],
+			IsVirtual: true,
+		}
+	}
+	officialPerf := func(off codeforces.RatingChange, rating, offWorstRank int) VirtualPerformance {
+		delta := seed.CalculateRatingDelta(offWorstRank, rating, off.OldRating, inc)
+		return VirtualPerformance{
+			ContestID: off.ContestID, Performance: seed.CalculatePerformance(off.Rank, off.OldRating),
+			RatingDelta: delta, VirtualRating: rating + delta, Timestamp: off.Timestamp,
+			IsVirtual: false,
+		}
+	}
+
+	t.Run("interleaves official contests from the first virtual contest", func(t *testing.T) {
+		beforeFirst := codeforces.RatingChange{
+			ContestID: 10, Timestamp: 50, Rank: 50, OldRating: 0, NewRating: 1500,
+		}
+		between := codeforces.RatingChange{
+			ContestID: 11, Timestamp: 200, Rank: bestRank, OldRating: 1500, NewRating: 1700,
+		}
+		afterLast := codeforces.RatingChange{
+			ContestID: 12, Timestamp: 500, Rank: 10, OldRating: 1700, NewRating: 1850,
+		}
+		ratings := fakeRatingsProvider{ratings: []codeforces.RatingChange{
+			beforeFirst, between, afterLast,
+		}}
+		got, err := NewTracker(subs, ratings, contests, results).
+			CalculatePerformances(t.Context(), "tourist")
+		require.NoError(t, err)
+
+		v1 := virtualPerf(3, beforeFirst.NewRating)
+		o1 := officialPerf(between, v1.VirtualRating, worstRank-1)
+		v2 := virtualPerf(1, o1.VirtualRating)
+		v3 := virtualPerf(2, v2.VirtualRating)
+		o2 := officialPerf(afterLast, v3.VirtualRating, afterLast.Rank)
+		assert.Equal(t, []VirtualPerformance{v1, o1, v2, v3, o2}, got)
+	})
+
+	t.Run("unrated", func(t *testing.T) {
+		ratings := fakeRatingsProvider{err: codeforces.ErrNoRating}
+		got, err := NewTracker(subs, ratings, contests, results).
+			CalculatePerformances(t.Context(), "tourist")
+		require.NoError(t, err)
+
+		first := virtualPerf(3, stats.InitialRating)
+		second := virtualPerf(1, first.VirtualRating)
+		third := virtualPerf(2, second.VirtualRating)
+		assert.Equal(t, []VirtualPerformance{first, second, third}, got)
+	})
+
+	t.Run("ratings error", func(t *testing.T) {
+		ratings := fakeRatingsProvider{err: codeforces.ErrCFServerProblem}
+		_, err := NewTracker(subs, ratings, contests, results).
+			CalculatePerformances(t.Context(), "tourist")
+		assert.ErrorIs(t, err, codeforces.ErrCFServerProblem)
+	})
+}
+
+func TestVirtualRankWithMissingScores(t *testing.T) {
+	score := func(p float64, pen int) (*float64, *int) { return &p, &pen }
+	p500, pen0 := score(500, 0)
+	p400, pen10 := score(400, 10)
+	p300, pen20 := score(300, 20)
+
+	contestants := []codeforces.Contestant{
+		{Rank: 1, Points: p500, Penalty: pen0},
+		{Rank: 2, Points: p400, Penalty: pen10},
+		{Rank: 2}, // Missing score, but same rank means tied with rank 2.
+		{Rank: 4}, // Missing score, strictly worse rank than the tie group.
+		{Rank: 5, Points: p300, Penalty: pen20},
+	}
+
+	best, worst, ok := virtualRank(&VirtualCalculationData{points: 400, penalty: 10}, contestants)
+	require.True(t, ok)
+	assert.Equal(t, 2, best)
+	assert.Equal(t, 4, worst)
 }

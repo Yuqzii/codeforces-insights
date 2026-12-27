@@ -20,6 +20,7 @@ type Submission struct {
 
 type Party struct {
 	ParticipantType string `json:"participantType"`
+	StartTime       int    `json:"startTimeSeconds"` // When the contest started for the party.
 }
 
 func (c *client) GetSubmissions(ctx context.Context, handle string) ([]Submission, error) {
