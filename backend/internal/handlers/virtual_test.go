@@ -26,7 +26,7 @@ func TestHandleVirtual(t *testing.T) {
 	provider := fakeVirtual{perfs: map[string][]virtual.VirtualPerformance{
 		"Tourist": {{
 			ContestID: 1, Performance: 1600, RatingDelta: -20, VirtualRating: 1650,
-			Timestamp: 100, IsVirtual: true,
+			Timestamp: 100, IsVirtual: true, Rank: 7,
 		}},
 		"other": {{ContestID: 2, Performance: 1200}},
 	}}
@@ -39,7 +39,7 @@ func TestHandleVirtual(t *testing.T) {
 	}{
 		{"only own contests", "token", provider, http.StatusOK,
 			`[{"contestId":1,"performance":1600,"ratingDelta":-20,"virtualRating":1650,` +
-				`"timestamp":100,"isVirtual":true}]` + "\n"},
+				`"timestamp":100,"isVirtual":true,"rank":7}]` + "\n"},
 		{"not logged in", "", provider, http.StatusUnauthorized, "Not logged in\n"},
 		{"expired session", "old", provider, http.StatusUnauthorized, "Not logged in\n"},
 		{"calculation error", "token", fakeVirtual{err: errors.New("secret")},

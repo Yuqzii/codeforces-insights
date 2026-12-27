@@ -310,7 +310,7 @@ func TestCalculatePerformances(t *testing.T) {
 		return VirtualPerformance{
 			ContestID: id, Performance: seed.CalculateOutsiderPerformance(bestRank),
 			RatingDelta: delta, VirtualRating: oldRating + delta, Timestamp: startTimes[id],
-			IsVirtual: true,
+			IsVirtual: true, Rank: bestRank,
 		}
 	}
 	officialPerf := func(off codeforces.RatingChange, rating, offWorstRank int) VirtualPerformance {
@@ -318,7 +318,7 @@ func TestCalculatePerformances(t *testing.T) {
 		return VirtualPerformance{
 			ContestID: off.ContestID, Performance: seed.CalculatePerformance(off.Rank, off.OldRating),
 			RatingDelta: delta, VirtualRating: rating + delta, Timestamp: off.Timestamp,
-			IsVirtual: false,
+			IsVirtual: false, Rank: off.Rank,
 		}
 	}
 

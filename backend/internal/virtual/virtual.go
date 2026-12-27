@@ -65,6 +65,7 @@ type VirtualPerformance struct {
 	VirtualRating int  `json:"virtualRating"` // Rating after the contest.
 	Timestamp     int  `json:"timestamp"`     // Start time for virtual, rating update time for official.
 	IsVirtual     bool `json:"isVirtual"`
+	Rank          int  `json:"rank"` // Best rank among ties, as displayed by Codeforces.
 }
 
 var (
@@ -184,6 +185,7 @@ func (vt *VirtualTracker) virtualPerformance(
 		VirtualRating: rating + delta,
 		Timestamp:     data.startTime,
 		IsVirtual:     true,
+		Rank:          bestRank,
 	}, nil
 }
 
@@ -217,6 +219,7 @@ func (vt *VirtualTracker) officialPerformance(
 		VirtualRating: rating + delta,
 		Timestamp:     off.Timestamp,
 		IsVirtual:     false,
+		Rank:          off.Rank,
 	}, nil
 }
 
