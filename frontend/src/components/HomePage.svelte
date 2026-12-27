@@ -13,18 +13,21 @@
 	async function reveal() {
 		search.revealed = true;
 		await tick(); // Wait until <main> is on page.
-		main.scrollIntoView({ behavior: "smooth" });
+		main?.scrollIntoView({ behavior: "smooth" });
 	}
 
 	onMount(() => {
 		searchFromURL(reveal);
+		// The results must not be on the page before the next visit has started its own search.
+		return () => (search.revealed = false);
 	});
 </script>
 
-<NavBar
-	onSearch={(handle) => searchUser(handle)}
-	onProfile={(handle) => searchUser(handle, reveal)}
-/>
+<svelte:head>
+	<title>Codeforces Insights</title>
+</svelte:head>
+
+<NavBar onSearch={(handle) => searchUser(handle)} />
 <Hero onSearch={(handle) => searchUser(handle, reveal)} />
 
 {#if search.revealed}

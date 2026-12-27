@@ -11,7 +11,7 @@
 		{ value: "theme-high-contrast", label: "High Contrast" },
 	];
 
-	const { onSearch, onProfile } = $props();
+	const { onSearch } = $props();
 
 	let scrollY = $state(0);
 	let theme = $state(loadTheme());
@@ -75,7 +75,7 @@
 					items={themeItems}
 				/>
 			</div>
-			<LoginMenu {onProfile} />
+			<LoginMenu />
 		</div>
 	</div>
 </div>

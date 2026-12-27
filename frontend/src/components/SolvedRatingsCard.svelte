@@ -1,4 +1,5 @@
 <script>
+	import { prefersReducedMotion } from "svelte/motion";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
 	import { observeAndAnimate } from "../entrance-anim";
@@ -8,8 +9,12 @@
 		ANIM_DURATION,
 	} from "../chart-state.svelte.js";
 
+	// The compact version only has the chart.
+	const { compact = false } = $props();
+
 	let show800 = $state(true);
 
+	const skipAnimation = $derived(compact && prefersReducedMotion.current);
 	const data = $derived.by(() => {
 		const counts = {};
 		solvedStats.data.forEach((sub) => {
@@ -55,7 +60,12 @@
 				},
 			},
 			animation: {
-				duration: ANIM_DURATION,
+				duration: skipAnimation ? 0 : ANIM_DURATION,
+			},
+			plugins: {
+				legend: {
+					display: !compact,
+				},
 			},
 			maintainAspectRatio: false,
 			responsive: true,
@@ -65,7 +75,7 @@
 
 <div
 	class="card depth-2"
-	style="grid-area: solved-ratings"
+	style:grid-area={compact ? undefined : "solved-ratings"}
 	{@attach observeAndAnimate}
 >
 	{#if solvedStats.error}
@@ -73,19 +83,21 @@
 	{:else}
 		<header class="analytics-header">
 			<h3>Rating distribution of solved problems</h3>
-			<button
-				class="depth-1 depth1-interactive"
-				type="button"
-				onclick={() => {
-					show800 = !show800;
-				}}
-			>
-				{#if show800}
-					Hide 800 Rating
-				{:else}
-					Show 800 Rating
-				{/if}
-			</button>
+			{#if !compact}
+				<button
+					class="depth-1 depth1-interactive"
+					type="button"
+					onclick={() => {
+						show800 = !show800;
+					}}
+				>
+					{#if show800}
+						Hide 800 Rating
+					{:else}
+						Show 800 Rating
+					{/if}
+				</button>
+			{/if}
 		</header>
 		<div class="analytics-content">
 			{#if solvedStats.data}

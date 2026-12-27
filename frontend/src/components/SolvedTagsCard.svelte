@@ -1,4 +1,5 @@
 <script>
+	import { prefersReducedMotion } from "svelte/motion";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
 	import { observeAndAnimate } from "../entrance-anim";
@@ -10,8 +11,12 @@
 
 	const TOP_COUNT = 10;
 
+	// The compact version only has the chart.
+	const { compact = false } = $props();
+
 	let showAll = $state(false);
 
+	const skipAnimation = $derived(compact && prefersReducedMotion.current);
 	const data = $derived.by(() => {
 		let tagCnt = {};
 		solvedStats.data.forEach((sub) => {
@@ -62,7 +67,7 @@
 		},
 		options: {
 			animation: {
-				duration: ANIM_DURATION,
+				duration: skipAnimation ? 0 : ANIM_DURATION,
 			},
 			plugins: {
 				legend: {
@@ -78,7 +83,7 @@
 
 <div
 	class="card depth-2"
-	style="grid-area: solved-tags"
+	style:grid-area={compact ? undefined : "solved-tags"}
 	{@attach observeAndAnimate}
 >
 	{#if solvedStats.error}
@@ -86,19 +91,21 @@
 	{:else}
 		<header class="analytics-header">
 			<h3>Solved Tags</h3>
-			<button
-				class="depth-1 depth1-interactive"
-				type="button"
-				onclick={() => {
-					showAll = !showAll;
-				}}
-			>
-				{#if showAll}
-					Show Top {TOP_COUNT}
-				{:else}
-					Show All
-				{/if}
-			</button>
+			{#if !compact}
+				<button
+					class="depth-1 depth1-interactive"
+					type="button"
+					onclick={() => {
+						showAll = !showAll;
+					}}
+				>
+					{#if showAll}
+						Show Top {TOP_COUNT}
+					{:else}
+						Show All
+					{/if}
+				</button>
+			{/if}
 		</header>
 		<div class="analytics-content">
 			{#if solvedStats.data}
