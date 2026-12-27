@@ -48,7 +48,7 @@ func TestHandleVirtual(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			h := New(nil, nil, nil, tt.provider)
+			h := New(nil, nil, nil, tt.provider, nil)
 			req := httptest.NewRequest(http.MethodGet, "/virtual?handle=other", nil)
 			if tt.token != "" {
 				req.AddCookie(&http.Cookie{Name: sessionCookie, Value: tt.token})

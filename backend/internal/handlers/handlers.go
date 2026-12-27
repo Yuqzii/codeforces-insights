@@ -16,6 +16,7 @@ type Handler struct {
 	percentile PercentileProvider
 	rec        RecommendationProvider
 	virtual    VirtualProvider
+	contests   ContestDetailsProvider
 }
 
 func New(
@@ -23,12 +24,14 @@ func New(
 	percentile PercentileProvider,
 	rec RecommendationProvider,
 	virtual VirtualProvider,
+	contests ContestDetailsProvider,
 ) *Handler {
 	return &Handler{
 		perf:       perf,
 		percentile: percentile,
 		rec:        rec,
 		virtual:    virtual,
+		contests:   contests,
 	}
 }
 
