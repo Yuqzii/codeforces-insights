@@ -167,6 +167,23 @@
 		font-size: 1.25rem;
 	}
 
+	/* Leaves room for the start of the contests on the first screen. */
+	@media (max-width: 699px) {
+		.overview {
+			height: auto;
+			min-height: 0;
+		}
+
+		header {
+			position: relative;
+			padding-bottom: clamp(200px, 32svh, 300px);
+		}
+
+		.details {
+			padding-top: 0.25rem;
+		}
+	}
+
 	@media (max-width: 900px) {
 		.solved {
 			grid-template-columns: minmax(0, 1fr);
