@@ -45,6 +45,12 @@ export function startProblems() {
 	problemState.start();
 }
 
+export function resetProblems() {
+	controller.abort();
+	solvedSubs = undefined;
+	problemState.reset();
+}
+
 export function recommendProblems(solved) {
 	solvedSubs = solved;
 	refreshProblems();

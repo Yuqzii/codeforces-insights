@@ -36,6 +36,7 @@ export function toPerformanceRequest(ratings) {
 	}));
 }
 
+export const submissionState = new RequestState();
 export const solvedStats = new RequestState(filterSolved);
 export const ratingState = new RequestState();
 export const performanceState = new RequestState(sortPerformance);
@@ -69,6 +70,7 @@ export function getColors() {
 	chartColors.current = {
 		fg: style.getPropertyValue("--fg"),
 		border: style.getPropertyValue("--border"),
+		bgDark: style.getPropertyValue("--bg-dark"),
 		bg2: style.getPropertyValue("--bg2"),
 		red: style.getPropertyValue("--red"),
 		orange: style.getPropertyValue("--orange"),

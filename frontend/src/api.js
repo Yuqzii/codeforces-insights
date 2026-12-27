@@ -14,6 +14,14 @@ async function cfFetch(endpoint, signal) {
 	}
 }
 
+// Throws an error with the status code if the backend could not handle the request.
+async function checkResponse(resp, name) {
+	if (resp.ok) return;
+	const err = new Error(`${name} response not ok: ${await resp.text()}`);
+	err.status = resp.status;
+	throw err;
+}
+
 export async function getUserInfo(handle, signal) {
 	const data = await cfFetch(`user.info?handles=${handle}`, signal);
 	return data[0];
@@ -40,6 +48,24 @@ export async function getPerformance(handle, ratingHistory, signal) {
 	if (!resp.ok) throw new Error(`performance response not ok: ${await resp.text()}`);
 	const data = await resp.json();
 	return data;
+}
+
+// Returns the logged in user's virtual contests and the official ones after the first of them.
+export async function getVirtualPerformance(signal) {
+	const resp = await fetch(`${process.env.API_URL}/virtual`, { credentials: "include", signal });
+	await checkResponse(resp, "virtual");
+	return await resp.json();
+}
+
+// Returns the names and problems of the contests.
+export async function getContests(ids, signal) {
+	const resp = await fetch(`${process.env.API_URL}/contests`, {
+		method: "POST",
+		body: JSON.stringify({ ids }),
+		signal,
+	});
+	await checkResponse(resp, "contests");
+	return await resp.json();
 }
 
 // Returns null if the user is not logged in.
