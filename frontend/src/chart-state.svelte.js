@@ -2,25 +2,17 @@ import { RequestState } from "./request-state.svelte.js";
 
 export const ANIM_DURATION = 750; // Time in ms.
 
+// Keeps one accepted submission for each problem, in chronological order.
 function filterSolved(submissions) {
-	const solved = [];
-	submissions.forEach(sub => {
-		if (sub.verdict === "OK") {
-			sub.problemId = sub.contestId + sub.problem.index;
-			solved.push(sub);
-		}
-	});
+	const solvedByProblem = {};
+	submissions
+		.filter(sub => sub.verdict === "OK")
+		.forEach(sub => {
+			solvedByProblem[`${sub.contestId}${sub.problem.index}`] ??= sub;
+		});
 
-	solved.sort((a, b) => a.problemId.localeCompare(b.problemId));
-	const uniqueSolved = [];
-	solved.forEach(sub => {
-		if (uniqueSolved.length === 0 || sub.problemId !== uniqueSolved.at(-1).problemId) {
-			uniqueSolved.push(sub);
-		}
-	});
-
-	uniqueSolved.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
-	return uniqueSolved;
+	return Object.values(solvedByProblem)
+		.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
 }
 
 function sortPerformance(performance) {

@@ -28,4 +28,4 @@ export class RequestState {
 		this.loading = false;
 		this.error = null;
 	}
-};
+}

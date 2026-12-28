@@ -10,8 +10,14 @@
 
 	const INPUT_WAIT = 300; // Time in ms.
 	const INTERVAL_SIZE = MAX_RATING - MIN_RATING;
+
 	const { onChange } = $props();
+
 	let timer;
+
+	// The parts of the slider outside the selected range, in percent.
+	const leftSpace = $derived(((ratingRange.min - MIN_RATING) / INTERVAL_SIZE) * 100);
+	const rightSpace = $derived(((MAX_RATING - ratingRange.max) / INTERVAL_SIZE) * 100);
 
 	function slide(value, update) {
 		update(value);
@@ -24,14 +30,6 @@
 		input.value = ratingRange[key]; // Show clamped value.
 		clearTimeout(timer);
 		onChange();
-	}
-
-	function getLeftPos() {
-		return ((ratingRange.min - MIN_RATING) / INTERVAL_SIZE) * 100;
-	}
-
-	function getRightPos() {
-		return ((MAX_RATING - ratingRange.max) / INTERVAL_SIZE) * 100;
 	}
 </script>
 
@@ -48,8 +46,8 @@
 	/>
 	<div class="range-slider-container">
 		<span
-			style:--left-pos="{getLeftPos()}%"
-			style:--right-pos="{getRightPos()}%"
+			style:--left-pos="{leftSpace}%"
+			style:--right-pos="{rightSpace}%"
 		></span>
 		<div class="range-input">
 			<input

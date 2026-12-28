@@ -2,12 +2,8 @@
 	import { prefersReducedMotion } from "svelte/motion";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
-	import { observeAndAnimate } from "../entrance-anim";
-	import {
-		solvedStats,
-		chartColors,
-		ANIM_DURATION,
-	} from "../chart-state.svelte.js";
+	import { observeAndAnimate } from "../entrance-anim.js";
+	import { ANIM_DURATION, chartColors, solvedStats } from "../chart-state.svelte.js";
 
 	// The compact version only has the chart.
 	const { compact = false } = $props();
@@ -16,24 +12,8 @@
 
 	const skipAnimation = $derived(compact && prefersReducedMotion.current);
 	const data = $derived.by(() => {
-		const counts = {};
-		solvedStats.data.forEach((sub) => {
-			if (sub.problem.rating !== undefined) {
-				counts[sub.problem.rating] =
-					(counts[sub.problem.rating] || 0) + 1;
-			}
-		});
-
-		let prev = 700;
-		Object.entries(counts).forEach(([ratingStr]) => {
-			const rating = Number(ratingStr);
-
-			for (let i = prev + 100; i < rating; i += 100) counts[i] = 0;
-			prev = rating;
-		});
-
+		const counts = countByRating(solvedStats.data);
 		if (!show800) delete counts[800];
-
 		return counts;
 	});
 
@@ -43,7 +23,7 @@
 			datasets: [
 				{
 					label: "# of Solved Problems",
-					data: data,
+					data,
 					backgroundColor: chartColors.current.blue,
 				},
 			],
@@ -71,6 +51,19 @@
 			responsive: true,
 		},
 	});
+
+	// Counts the solved problems of every rating up to the hardest, including those without any.
+	function countByRating(solved) {
+		const ratings = solved
+			.map((sub) => sub.problem.rating)
+			.filter((rating) => rating !== undefined);
+
+		const counts = {};
+		const hardest = Math.max(...ratings);
+		for (let rating = 800; rating <= hardest; rating += 100) counts[rating] = 0;
+		ratings.forEach((rating) => counts[rating]++);
+		return counts;
+	}
 </script>
 
 <div
@@ -87,9 +80,7 @@
 				<button
 					class="depth-1 depth1-interactive"
 					type="button"
-					onclick={() => {
-						show800 = !show800;
-					}}
+					onclick={() => (show800 = !show800)}
 				>
 					{#if show800}
 						Hide 800 Rating

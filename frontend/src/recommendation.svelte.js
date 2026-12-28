@@ -85,8 +85,7 @@ function mergeProblems(oldProblems, newRecs) {
 
 // Recommends problems for the current user again, using the current rating range.
 export function refreshProblems() {
-	if (solvedSubs === undefined)
-		return;
+	if (solvedSubs === undefined) return;
 
 	controller.abort();
 	controller = new AbortController();

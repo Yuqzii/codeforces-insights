@@ -1,11 +1,11 @@
 <script>
-	const repoUrl = "https://github.com/yuqzii/codeforces-insights";
+	const REPO_URL = "https://github.com/yuqzii/codeforces-insights";
 </script>
 
 <footer>
 	<p>
 		Did you find this useful?<br /><a
-			href={repoUrl}
+			href={REPO_URL}
 			target="_blank"
 			rel="noopener noreferrer"
 		>
@@ -13,7 +13,7 @@
 		</a>
 	</p>
 	<a
-		href={repoUrl}
+		href={REPO_URL}
 		class="gh-button"
 		target="_blank"
 		rel="noopener noreferrer"

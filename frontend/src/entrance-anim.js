@@ -1,7 +1,6 @@
 export function observeAndAnimate(node) {
 	const observer = new IntersectionObserver(([entry]) => {
-		if (!entry.isIntersecting)
-			return;
+		if (!entry.isIntersecting) return;
 
 		entry.target.classList.add("fade-in");
 

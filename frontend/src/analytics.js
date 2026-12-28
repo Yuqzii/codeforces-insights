@@ -38,51 +38,71 @@ export function updateAnalytics(handle) {
 	performanceState.reset();
 	startProblems();
 
-	const userInfoTask = getUserInfo(handle, signal).then(info => {
+	const userInfoTask = loadUserInfo(handle, signal);
+	const submissionTask = loadSubmissions(handle, signal);
+	const ratingTask = getRatingHistory(handle, signal);
+	loadRatingsAndPerformance(handle, ratingTask, signal);
+	recommendWhenLoaded(userInfoTask, submissionTask);
+
+	return { signal, userInfoTask, submissionTask, ratingTask };
+}
+
+async function loadUserInfo(handle, signal) {
+	try {
+		const info = await getUserInfo(handle, signal);
 		user.succeed(info);
 		setRatingRangeForUser(info.rating);
 		return info;
-	}).catch(err => {
-		if (err.name === "AbortError") throw err;
-		user.fail(err);
+	} catch (err) {
+		if (err.name !== "AbortError") user.fail(err);
 		throw err;
-	});
+	}
+}
 
-	const submissionTask = getSubmissions(handle, signal).then(submissions => {
+// Returns the solved submissions.
+async function loadSubmissions(handle, signal) {
+	try {
+		const submissions = await getSubmissions(handle, signal);
 		submissionState.succeed(submissions);
 		solvedStats.succeed(submissions);
 		return solvedStats.data;
-	}).catch(err => {
-		if (err.name === "AbortError") throw err;
-		submissionState.fail(err);
-		solvedStats.fail(err);
+	} catch (err) {
+		if (err.name !== "AbortError") {
+			submissionState.fail(err);
+			solvedStats.fail(err);
+		}
 		throw err;
-	});
+	}
+}
 
-	const ratingTask = getRatingHistory(handle, signal);
-	ratingTask.then(ratings => {
+async function loadRatingsAndPerformance(handle, ratingTask, signal) {
+	let ratings;
+	try {
+		ratings = await ratingTask;
 		ratingState.succeed(ratings);
-		performanceState.start();
+	} catch (err) {
+		if (err.name !== "AbortError") ratingState.fail(err);
+		return;
+	}
 
-		return getPerformance(handle, toPerformanceRequest(ratings), signal).then(perf => {
-			performanceState.succeed(perf);
-		}).catch(err => {
-			if (err.name === "AbortError") return;
-			performanceState.fail(err);
-		});
-	}).catch(err => {
-		if (err.name === "AbortError") return;
-		ratingState.fail(err);
-	});
+	// The performance is calculated from the ratings.
+	performanceState.start();
+	try {
+		const performance = await getPerformance(handle, toPerformanceRequest(ratings), signal);
+		performanceState.succeed(performance);
+	} catch (err) {
+		if (err.name !== "AbortError") performanceState.fail(err);
+	}
+}
 
-	// Recommend problems after we have user's rating and submissions.
-	Promise.all([userInfoTask, submissionTask]).then(([, solved]) => {
+// The recommendations depend on both the user's rating and submissions.
+async function recommendWhenLoaded(userInfoTask, submissionTask) {
+	try {
+		const [, solved] = await Promise.all([userInfoTask, submissionTask]);
 		recommendProblems(solved);
-	}).catch(err => {
+	} catch (err) {
 		if (err.name === "AbortError") return;
 		problemState.reset(); // Never show the previous user's problems again.
 		problemState.fail(err);
-	});
-
-	return { signal, userInfoTask, submissionTask, ratingTask };
+	}
 }

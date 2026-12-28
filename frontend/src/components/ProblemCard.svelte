@@ -2,18 +2,17 @@
 	import { getRatingColor } from "../chart-state.svelte.js";
 	import { observeAndAnimate } from "../entrance-anim.js";
 
+	const PROBLEMSET_URL = "https://codeforces.com/problemset/problem";
+
 	const { problem } = $props();
 
-	const cfProblemsetURL = "https://codeforces.com/problemset/problem/";
-	const path = $derived(
-		`${cfProblemsetURL}${problem.contestId}/${problem.index}`,
-	);
+	const url = $derived(`${PROBLEMSET_URL}/${problem.contestId}/${problem.index}`);
 </script>
 
 <a
 	target="_blank"
 	class="depth2-interactive depth-2 card"
-	href={path}
+	href={url}
 	{@attach observeAndAnimate}
 >
 	<header class="problem-header">

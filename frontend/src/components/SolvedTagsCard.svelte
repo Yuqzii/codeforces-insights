@@ -2,12 +2,8 @@
 	import { prefersReducedMotion } from "svelte/motion";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
-	import { observeAndAnimate } from "../entrance-anim";
-	import {
-		solvedStats,
-		chartColors,
-		ANIM_DURATION,
-	} from "../chart-state.svelte";
+	import { observeAndAnimate } from "../entrance-anim.js";
+	import { ANIM_DURATION, chartColors, solvedStats } from "../chart-state.svelte.js";
 
 	const TOP_COUNT = 10;
 
@@ -17,33 +13,13 @@
 	let showAll = $state(false);
 
 	const skipAnimation = $derived(compact && prefersReducedMotion.current);
-	const data = $derived.by(() => {
-		let tagCnt = {};
-		solvedStats.data.forEach((sub) => {
-			sub.problem.tags.forEach((tag) => {
-				tagCnt[tag] = (tagCnt[tag] || 0) + 1;
-			});
-		});
+	const tagCounts = $derived.by(() => {
+		const sorted = countTags(solvedStats.data).sort((a, b) => b.count - a.count);
+		if (showAll) return sorted;
 
-		tagCnt = Object.entries(tagCnt).sort((a, b) => b[1] - a[1]);
-
-		if (!showAll) {
-			const removed = tagCnt.splice(TOP_COUNT);
-			let sum = 0;
-			removed.forEach(([, cnt]) => {
-				sum += cnt;
-			});
-			tagCnt.push(["other", sum]);
-		}
-
-		const tags = [];
-		const counts = [];
-		tagCnt.forEach(([tag, cnt]) => {
-			tags.push(tag);
-			counts.push(cnt);
-		});
-
-		return { tags, counts };
+		let otherCount = 0;
+		sorted.slice(TOP_COUNT).forEach(({ count }) => (otherCount += count));
+		return [...sorted.slice(0, TOP_COUNT), { tag: "other", count: otherCount }];
 	});
 
 	const config = $derived({
@@ -51,7 +27,7 @@
 		data: {
 			datasets: [
 				{
-					data: data.counts,
+					data: tagCounts.map(({ count }) => count),
 					backgroundColor: [
 						chartColors.current.red,
 						chartColors.current.green,
@@ -63,7 +39,7 @@
 					],
 				},
 			],
-			labels: data.tags,
+			labels: tagCounts.map(({ tag }) => tag),
 		},
 		options: {
 			animation: {
@@ -79,6 +55,14 @@
 			maintainAspectRatio: true,
 		},
 	});
+
+	function countTags(solved) {
+		const counts = {};
+		solved.flatMap((sub) => sub.problem.tags).forEach((tag) => {
+			counts[tag] = (counts[tag] ?? 0) + 1;
+		});
+		return Object.entries(counts).map(([tag, count]) => ({ tag, count }));
+	}
 </script>
 
 <div
@@ -95,9 +79,7 @@
 				<button
 					class="depth-1 depth1-interactive"
 					type="button"
-					onclick={() => {
-						showAll = !showAll;
-					}}
+					onclick={() => (showAll = !showAll)}
 				>
 					{#if showAll}
 						Show Top {TOP_COUNT}
