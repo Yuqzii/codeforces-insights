@@ -67,6 +67,7 @@
 			<a
 				href={HOME_PATH}
 				class="home depth-1 depth1-interactive"
+				class:hidden={search.navInputHidden}
 				aria-label="Main page"
 				title="Main page"
 				onclick={goHome}
@@ -216,8 +217,13 @@
 		box-sizing: border-box;
 	}
 
+	.home.hidden,
 	.handle-input-nav.hidden {
 		translate: 0 -6em;
+	}
+
+	.home.hidden {
+		visibility: hidden;
 	}
 
 	.nav-right {
