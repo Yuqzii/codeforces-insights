@@ -8,14 +8,35 @@
 	import SolvedTagsCard from "./SolvedTagsCard.svelte";
 	import { performanceState, ratingState, submissionState } from "../chart-state.svelte.js";
 	import { buildTimeline, findBranchPoint, isPlotted, ratingsAt } from "../contest-timeline.js";
-	import { contestState, virtualState } from "../profile.svelte.js";
+	import { contestState, retryVirtual, virtualState } from "../profile.svelte.js";
 
 	const DATA_SOURCES = [
-		{ title: "Couldn't load ratings", state: ratingState },
-		{ title: "Couldn't load performance", state: performanceState },
-		{ title: "Couldn't load virtual ratings", state: virtualState },
-		{ title: "Couldn't load submissions", state: submissionState },
-		{ title: "Couldn't load contest details", state: contestState },
+		{
+			state: ratingState,
+			title: "Couldn't load your rating history",
+			message: "The chart and rating card can't be shown right now. Try reloading the page.",
+		},
+		{
+			state: performanceState,
+			title: "Couldn't load performance",
+			message: "Ratings and contests are still shown, without performance.",
+		},
+		{
+			state: virtualState,
+			title: "Couldn't load virtual ratings",
+			message: "Your official rating and contests are still shown.",
+			onRetry: retryVirtual,
+		},
+		{
+			state: submissionState,
+			title: "Couldn't load submissions",
+			message: "Contests are shown without problem results.",
+		},
+		{
+			state: contestState,
+			title: "Couldn't load contest details",
+			message: "Some contest names and unattempted problems may be missing.",
+		},
 	];
 
 	const { handle } = $props();
@@ -23,6 +44,7 @@
 	let scope = $state("all");
 	let pickedId = $state();
 	let cards = $state();
+	let headerHeight = $state(0);
 
 	const contests = $derived(buildTimeline({
 		ratings: ratingState.data ?? [],
@@ -37,6 +59,9 @@
 	const errors = $derived(DATA_SOURCES.filter(({ state }) => state.error));
 
 	const hasChart = $derived(contests.some(isPlotted));
+	const isChartLoading = $derived(
+		ratingState.loading || performanceState.loading || virtualState.loading,
+	);
 	const isListLoading = $derived(
 		ratingState.loading || submissionState.loading || contestState.loading,
 	);
@@ -52,16 +77,33 @@
 	function clearIfOutside(target) {
 		if (!target.closest(".chart, .contest-card")) pickedId = undefined;
 	}
+
+	// The errors on the page don't show what went wrong.
+	for (const { state, title } of DATA_SOURCES) {
+		$effect(() => {
+			if (state.error) console.error(`${title}:`, state.error);
+		});
+	}
 </script>
 
 <svelte:window onclick={(e) => clearIfOutside(e.target)} />
 
 <main>
 	<section class="overview">
-		{#if hasChart && cards}
+		{#if !hasChart}
+			<div class="chart-placeholder" style:--header-height="{headerHeight}px">
+				{#if isChartLoading}
+					<span class="loader-small"></span>
+				{:else if ratingState.error}
+					Couldn't load your rating history
+				{:else}
+					No rated or virtual contests yet
+				{/if}
+			</div>
+		{:else if cards}
 			<ProfileChart {contests} {branch} {scope} {cards} {picked} onPick={pick} />
 		{/if}
-		<header>
+		<header bind:offsetHeight={headerHeight}>
 			<div bind:this={cards}>
 				<ProfileCard {handle} contest={picked} />
 				<div class="ratings" role="group" aria-label="Show contests">
@@ -111,10 +153,35 @@
 
 <style>
 	.overview {
+		--chart-space: clamp(200px, 32svh, 300px);
+		--chart-bottom-space: calc(28px + max(14px, 0.96rem));
+
 		position: relative;
 		height: 100vh;
 		height: 100svh;
 		min-height: 36rem;
+	}
+
+	.chart-placeholder {
+		position: absolute;
+		z-index: 1;
+		top: var(--header-height);
+		right: 0;
+		bottom: var(--chart-bottom-space);
+		left: 0;
+		display: grid;
+		place-items: center;
+		font-size: 0.85rem;
+		opacity: 0.65;
+		pointer-events: none;
+	}
+
+	.chart-placeholder .loader-small {
+		width: 100%;
+		height: 100%;
+		top: 0;
+		left: 0;
+		background-color: transparent;
 	}
 
 	/* Bottom gradient and shadow */
@@ -176,7 +243,13 @@
 
 		header {
 			position: relative;
-			padding-bottom: clamp(200px, 32svh, 300px);
+			padding-bottom: var(--chart-space);
+		}
+
+		.chart-placeholder {
+			top: auto;
+			bottom: 0;
+			height: var(--chart-space);
 		}
 
 		.details {

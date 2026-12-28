@@ -11,11 +11,14 @@ export const virtualState = new RequestState();
 export const percentileState = new RequestState(); // The data is null for unrated users.
 export const contestState = new RequestState(indexContests);
 
+let profileSignal;
+
 export function openProfile(handle) {
 	closeProfile();
 	profile.handle = handle;
 
 	const { signal, userInfoTask, submissionTask, ratingTask } = updateAnalytics(handle);
+	profileSignal = signal;
 
 	const virtualTask = loadVirtual(signal);
 
@@ -31,8 +34,20 @@ export function openProfile(handle) {
 	track(contestState, contestTask, signal);
 }
 
+export async function retryVirtual() {
+	const signal = profileSignal;
+	await loadVirtual(signal);
+	if (signal.aborted || virtualState.error) return;
+
+	// Virtual contests without submissions are only known from the virtual ratings.
+	const hasNewContest = (virtualState.data ?? [])
+		.some(({ contestId }) => !contestState.data?.has(contestId));
+	if (hasNewContest) await track(contestState, getContests(loadedContestIds(), signal), signal);
+}
+
 // Removes everything belonging to the user.
 export function closeProfile() {
+	profileSignal = undefined;
 	profile.handle = null;
 	resetAnalytics();
 	virtualState.reset();

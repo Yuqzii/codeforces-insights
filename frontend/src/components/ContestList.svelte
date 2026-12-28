@@ -9,7 +9,7 @@
 		{ value: "virtual", label: "Virtual" },
 	];
 
-	// Errors have a title and the state that failed.
+	// Errors have a title, message, and optional retry action.
 	const { contests, scope, picked, loading, errors, onScope, onPick } = $props();
 
 	const newestFirst = $derived([...contests].reverse());
@@ -38,8 +38,8 @@
 		</div>
 	</div>
 
-	{#each errors as { title, state } (title)}
-		<Error {title} error={state.error} />
+	{#each errors as { title, message, onRetry } (title)}
+		<Error {title} {message} {onRetry} />
 	{/each}
 
 	{#if matching.length > 0}
