@@ -4,7 +4,7 @@
 	import { observeAndAnimate } from "../entrance-anim.js";
 	import { formatDate } from "../format-date.js";
 
-	const { contest, isPicked, showType, onPick } = $props();
+	const { contest, isPicked, showType, fadeIn, onPick } = $props();
 
 	// Keeps the division on one line.
 	const name = $derived(contest.name.replaceAll("Div. ", "Div.\u00a0"));
@@ -12,6 +12,11 @@
 		const date = formatDate(contest.time);
 		return contest.rank === undefined ? date : `${date}, rank ${contest.rank}`;
 	});
+
+	function reveal(node) {
+		if (fadeIn) return observeAndAnimate(node);
+		node.style.opacity = "1";
+	}
 </script>
 
 <!-- Hovering, focusing or tapping a contest highlights it on the chart. -->
@@ -23,7 +28,7 @@
 	onmouseenter={onPick}
 	onfocusin={onPick}
 	onclick={onPick}
-	{@attach observeAndAnimate}
+	{@attach reveal}
 >
 	<span class="name">
 		{name}{#if contest.isVirtual && showType}

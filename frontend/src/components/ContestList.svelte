@@ -1,8 +1,11 @@
 <script>
+	import { onMount } from "svelte";
 	import ContestCard from "./ContestCard.svelte";
+	import ContestPager from "./ContestPager.svelte";
 	import Error from "./Error.svelte";
 	import { isInScope } from "../contest-timeline.js";
 
+	const PAGE_SIZE = 10;
 	const SCOPES = [
 		{ value: "all", label: "All" },
 		{ value: "official", label: "Official" },
@@ -12,8 +15,33 @@
 	// Errors have a title, message, and optional retry action.
 	const { contests, scope, picked, loading, errors, onScope, onPick } = $props();
 
+	let hasChangedView = $state(false);
+	let mounted = false;
+
 	const newestFirst = $derived([...contests].reverse());
 	const matching = $derived(newestFirst.filter((contest) => isInScope(contest, scope)));
+	let page = $derived.by(() => {
+		void matching; // Goes back to the first page when the list changes.
+		return 1;
+	});
+	const pageCount = $derived(Math.ceil(matching.length / PAGE_SIZE));
+	const shown = $derived(matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
+
+	function changePage(next) {
+		onPick(undefined);
+		page = next;
+	}
+
+	onMount(() => {
+		mounted = true;
+	});
+
+	// Runs before the contests of the new page or scope are added, so that they don't fade in.
+	$effect.pre(() => {
+		void page;
+		void scope;
+		if (mounted) hasChangedView = true;
+	});
 </script>
 
 <section class="contests main-section">
@@ -42,16 +70,17 @@
 		<Error {title} {message} {onRetry} />
 	{/each}
 
-	{#if matching.length > 0}
+	{#if shown.length > 0}
 		<ul
 			onmouseleave={() => onPick(undefined)}
 			onfocusout={() => onPick(undefined)}
 		>
-			{#each matching as contest (contest.id)}
+			{#each shown as contest (contest.id)}
 				<ContestCard
 					{contest}
 					isPicked={contest === picked}
 					showType={scope === "all"}
+					fadeIn={!hasChangedView}
 					onPick={() => onPick(contest)}
 				/>
 			{/each}
@@ -60,6 +89,10 @@
 		<div class="loading"><div class="loader"></div></div>
 	{:else}
 		<p>No contests to show.</p>
+	{/if}
+
+	{#if pageCount > 1}
+		<ContestPager {page} {pageCount} onChange={changePage} />
 	{/if}
 </section>
 
