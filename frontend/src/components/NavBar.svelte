@@ -13,6 +13,10 @@
 		{ value: "theme-high-contrast", label: "High Contrast" },
 	];
 
+	// Scroll distance in px before the background is shown. It must be there before
+	// the profile cards reach the buttons.
+	const SCROLL_THRESHOLD = 13;
+
 	const { onSearch } = $props();
 
 	let scrollY = $state(0);
@@ -61,7 +65,7 @@
 
 <svelte:window bind:scrollY />
 
-<div class="nav-bar" class:scrolled={scrollY > 50}>
+<div class="nav-bar" class:scrolled={scrollY > SCROLL_THRESHOLD}>
 	<div>
 		<div class="nav-left">
 			<a
@@ -116,6 +120,7 @@
 		padding-bottom: 0.5em;
 		box-sizing: border-box;
 		font-size: var(--nav-font-size);
+		transition-property: height;
 
 		background-color: color-mix(
 			in srgb,
@@ -255,11 +260,12 @@
 	}
 
 	@media (max-width: 600px) {
+		.nav-bar {
+			--nav-height: 60px;
+		}
+
 		.nav-bar.scrolled,
 		.nav-bar.scrolled:hover {
-			--transparency: 100%;
-			backdrop-filter: none;
-			outline: none;
 			height: var(--nav-height);
 		}
 
