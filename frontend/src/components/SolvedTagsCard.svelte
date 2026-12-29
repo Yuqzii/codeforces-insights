@@ -7,7 +7,7 @@
 
 	const TOP_COUNT = 10;
 
-	// The compact version only has the chart.
+	// The compact version only has a short title and the chart.
 	const { compact = false } = $props();
 
 	let showAll = $state(false);
@@ -74,7 +74,7 @@
 		<Error error={solvedStats.error} />
 	{:else}
 		<header class="analytics-header">
-			<h3>Solved Tags</h3>
+			<h3>{compact ? "By tag" : "Solved Tags"}</h3>
 			{#if !compact}
 				<button
 					class="depth-1 depth1-interactive"

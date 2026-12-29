@@ -4,8 +4,7 @@
 	import ProfileCard from "./ProfileCard.svelte";
 	import ProfileChart from "./ProfileChart.svelte";
 	import RatingCard from "./RatingCard.svelte";
-	import SolvedRatingsCard from "./SolvedRatingsCard.svelte";
-	import SolvedTagsCard from "./SolvedTagsCard.svelte";
+	import SolvedSection from "./SolvedSection.svelte";
 	import { performanceState, ratingState, submissionState } from "../chart-state.svelte.js";
 	import { buildTimeline, findBranchPoint, isPlotted, ratingsAt } from "../contest-timeline.js";
 	import { contestState, retryVirtual, virtualState } from "../profile.svelte.js";
@@ -133,7 +132,7 @@
 		</header>
 	</section>
 
-	<div class="details">
+	<div class="contests">
 		<ContestList
 			{contests}
 			{scope}
@@ -143,12 +142,9 @@
 			onScope={(value) => (scope = value)}
 			onPick={pick}
 		/>
-		<div class="solved">
-			<SolvedRatingsCard compact />
-			<SolvedTagsCard compact />
-		</div>
 	</div>
 
+	<SolvedSection />
 	<PracticeSection />
 </main>
 
@@ -216,23 +212,10 @@
 		margin-top: clamp(0.6rem, 2vw, 1rem);
 	}
 
-	.details {
-		display: grid;
-		gap: 1rem;
+	.contests {
 		width: var(--content-width);
 		margin: 0 auto;
 		padding-top: 3rem;
-	}
-
-	.solved {
-		display: grid;
-		grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-		grid-auto-rows: clamp(340px, 27vw, 42vh);
-		gap: 1rem;
-	}
-
-	.solved :global(h3) {
-		font-size: 1.25rem;
 	}
 
 	/* Leaves room for the start of the contests on the first screen. */
@@ -253,14 +236,8 @@
 			height: var(--chart-space);
 		}
 
-		.details {
+		.contests {
 			padding-top: 0.25rem;
-		}
-	}
-
-	@media (max-width: 900px) {
-		.solved {
-			grid-template-columns: minmax(0, 1fr);
 		}
 	}
 </style>

@@ -5,7 +5,7 @@
 	import { observeAndAnimate } from "../entrance-anim.js";
 	import { ANIM_DURATION, chartColors, solvedStats } from "../chart-state.svelte.js";
 
-	// The compact version only has the chart.
+	// The compact version only has a short title and the chart.
 	const { compact = false } = $props();
 
 	let show800 = $state(true);
@@ -75,7 +75,7 @@
 		<Error error={solvedStats.error} />
 	{:else}
 		<header class="analytics-header">
-			<h3>Rating distribution of solved problems</h3>
+			<h3>{compact ? "By rating" : "Rating distribution of solved problems"}</h3>
 			{#if !compact}
 				<button
 					class="depth-1 depth1-interactive"
