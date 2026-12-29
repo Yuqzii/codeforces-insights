@@ -31,7 +31,7 @@ export async function updateAnalytics(handle, signal) {
 
 	const submissionTask = getSubmissions(handle, signal).then(submissions => {
 		solvedStats.succeed(submissions);
-		return solvedStats.data;
+		return { solved: solvedStats.data, submissions };
 	}).catch(err => {
 		if (err.name === "AbortError") throw err;
 		solvedStats.fail(err);
@@ -54,8 +54,8 @@ export async function updateAnalytics(handle, signal) {
 	});
 
 	// Recommend problems after we have user's rating and submissions.
-	Promise.all([userInfoTask, submissionTask]).then(([, solved]) => {
-		recommendProblems(solved);
+	Promise.all([userInfoTask, submissionTask]).then(([, { solved, submissions }]) => {
+		recommendProblems(solved, submissions);
 	}).catch(err => {
 		if (err.name === "AbortError") return;
 		problemState.reset(); // Never show the previous user's problems again.
