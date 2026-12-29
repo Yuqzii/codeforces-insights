@@ -11,16 +11,17 @@
 
 	let main;
 
-	async function reveal() {
+	async function reveal(scrollToMain = true) {
 		search.revealed = true;
 		await tick(); // Wait until <main> is on page.
-		main.scrollIntoView({ behavior: "smooth" });
+		if (scrollToMain) main.scrollIntoView({ behavior: "smooth" });
 	}
 
 	onMount(() => {
 		readLoginResult();
 		loadSession();
-		searchFromURL(reveal);
+		const isReload = performance.getEntriesByType("navigation")[0].type === "reload";
+		searchFromURL(() => reveal(!isReload));
 	});
 </script>
 
