@@ -62,8 +62,9 @@
 	const isChartLoading = $derived(
 		ratingState.loading || performanceState.loading || virtualState.loading,
 	);
+	// Contests without their name and problems are not shown until those have loaded.
 	const isListLoading = $derived(
-		ratingState.loading || submissionState.loading || contestState.loading,
+		[ratingState, submissionState, contestState].some(({ loading, data }) => loading && !data),
 	);
 
 	function pick(contest) {

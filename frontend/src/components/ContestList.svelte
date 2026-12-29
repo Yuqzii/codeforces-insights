@@ -4,6 +4,7 @@
 	import ContestPager from "./ContestPager.svelte";
 	import Error from "./Error.svelte";
 	import { isInScope } from "../contest-timeline.js";
+	import { observeAndAnimate } from "../entrance-anim.js";
 
 	const PAGE_SIZE = 10;
 	const SCOPES = [
@@ -70,7 +71,11 @@
 		<Error {title} {message} {onRetry} />
 	{/each}
 
-	{#if shown.length > 0}
+	{#if loading}
+		<div class="loading card depth-2" {@attach observeAndAnimate}>
+			<div class="loader"></div>
+		</div>
+	{:else if shown.length > 0}
 		<ul
 			onmouseleave={() => onPick(undefined)}
 			onfocusout={() => onPick(undefined)}
@@ -85,13 +90,11 @@
 				/>
 			{/each}
 		</ul>
-	{:else if loading}
-		<div class="loading"><div class="loader"></div></div>
 	{:else}
 		<p>No contests to show.</p>
 	{/if}
 
-	{#if pageCount > 1}
+	{#if !loading && pageCount > 1}
 		<ContestPager {page} {pageCount} onChange={changePage} />
 	{/if}
 </section>
@@ -181,6 +184,11 @@
 	.loading {
 		position: relative;
 		height: 20rem;
+	}
+
+	.loading .loader {
+		--size-increase: 0%;
+		background-color: transparent;
 	}
 
 	p {
