@@ -14,7 +14,8 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "lint": "npx eslint src/**"
+    "lint": "npx eslint src/**",
+    "test": "node --test"
   },
   "dependencies": {
     "chart.js": "4.5.0",

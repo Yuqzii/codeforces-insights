@@ -1,5 +1,6 @@
 import { getRecommendedProblems } from "./api.js";
 import { RequestState } from "./request-state.svelte.js";
+import { excludeSpecialContests } from "./recommendation-filter.js";
 
 export const MIN_RATING = 800;
 export const MAX_RATING = 3500;
@@ -45,8 +46,8 @@ export function startProblems() {
 	problemState.start();
 }
 
-export function recommendProblems(solved) {
-	solvedSubs = solved;
+export function recommendProblems(solved, submissions) {
+	solvedSubs = excludeSpecialContests(solved, submissions);
 	refreshProblems();
 }
 
@@ -86,6 +87,11 @@ export function refreshProblems() {
 	controller = new AbortController();
 
 	problemState.start();
+	if (solvedSubs.length === 0) {
+		problemState.succeed([]);
+		return;
+	}
+
 	getRecommendedProblems(PROBLEM_COUNT, ratingRange, CONTEST_LOOKBACK, solvedSubs, controller.signal)
 		.then(problems => {
 			problemState.succeed(mergeProblems(problemState.data ?? [], problems));
