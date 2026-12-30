@@ -1,5 +1,6 @@
 <script>
 	import { tick, onMount } from "svelte";
+	import { route } from "../state/route.svelte.js";
 	import { search } from "../state/search-state.svelte.js";
 	import { searchFromURL, searchUser } from "../search.js";
 	import AnalyticsSection from "./AnalyticsSection.svelte";
@@ -17,8 +18,7 @@
 	}
 
 	onMount(() => {
-		const isReload = performance.getEntriesByType("navigation")[0].type === "reload";
-		searchFromURL(() => reveal(!isReload));
+		searchFromURL(() => reveal(!route.isReload));
 		// The results must not be on the page before the next visit has started its own search.
 		return () => (search.revealed = false);
 	});
