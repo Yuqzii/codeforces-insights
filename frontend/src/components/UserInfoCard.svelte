@@ -65,7 +65,7 @@
 					</ul>
 				</div>
 				<div class="depth-1 user-title-photo">
-					<img src={user.data.titlePhoto} alt="User Title Photo" />
+					<img src={user.data.titlePhoto} alt="{user.data.handle}'s avatar" />
 				</div>
 			{/if}
 			{#if user.loading}<div class="loader"></div>{/if}

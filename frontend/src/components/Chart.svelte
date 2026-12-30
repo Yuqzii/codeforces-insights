@@ -23,8 +23,8 @@
 	}
 </script>
 
-<div class:square>
-	<canvas role="img" aria-label={label} {@attach draw}></canvas>
+<div class:square role="img" aria-label={label}>
+	<canvas {@attach draw}></canvas>
 </div>
 
 <style>
