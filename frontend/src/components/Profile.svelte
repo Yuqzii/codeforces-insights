@@ -5,20 +5,31 @@
 	import ProfileChart from "./ProfileChart.svelte";
 	import RatingCard from "./RatingCard.svelte";
 	import SolvedSection from "./SolvedSection.svelte";
-	import { performanceState, ratingState, submissionState } from "../chart-state.svelte.js";
-	import { buildTimeline, findBranchPoint, isPlotted, ratingsAt } from "../contest-timeline.js";
+	import {
+		performanceState,
+		ratingState,
+		submissionState,
+	} from "../chart-state.svelte.js";
+	import {
+		buildTimeline,
+		findBranchPoint,
+		isPlotted,
+		ratingsAt,
+	} from "../contest-timeline.js";
 	import { contestState, virtualState } from "../profile.svelte.js";
 
 	const DATA_SOURCES = [
 		{
 			state: ratingState,
 			title: "Couldn't load your rating history",
-			message: "The chart and rating card can't be shown right now. Try reloading the page.",
+			message:
+				"The chart and rating card can't be shown right now. Try reloading the page.",
 		},
 		{
 			state: performanceState,
 			title: "Couldn't load performance",
-			message: "Ratings and contests are still shown, without performance.",
+			message:
+				"Ratings and contests are still shown, without performance.",
 		},
 		{
 			state: virtualState,
@@ -33,7 +44,8 @@
 		{
 			state: contestState,
 			title: "Couldn't load contest details",
-			message: "Some contest names and unattempted problems may be missing.",
+			message:
+				"Some contest names and unattempted problems may be missing.",
 		},
 	];
 
@@ -44,15 +56,19 @@
 	let cards = $state();
 	let headerHeight = $state(0);
 
-	const contests = $derived(buildTimeline({
-		ratings: ratingState.data ?? [],
-		performance: performanceState.data ?? [],
-		virtual: virtualState.data ?? [],
-		submissions: submissionState.data ?? [],
-		details: contestState.data ?? new Map(),
-	}));
+	const contests = $derived(
+		buildTimeline({
+			ratings: ratingState.data ?? [],
+			performance: performanceState.data ?? [],
+			virtual: virtualState.data ?? [],
+			submissions: submissionState.data ?? [],
+			details: contestState.data ?? new Map(),
+		}),
+	);
 	const branch = $derived(findBranchPoint(contests, virtualState.data ?? []));
-	const picked = $derived(contests.find((contest) => contest.id === pickedId));
+	const picked = $derived(
+		contests.find((contest) => contest.id === pickedId),
+	);
 	const ratings = $derived(ratingsAt(contests, picked));
 	const errors = $derived(DATA_SOURCES.filter(({ state }) => state.error));
 
@@ -62,7 +78,9 @@
 	);
 	// Contests without their name and problems are not shown until those have loaded.
 	const isListLoading = $derived(
-		[ratingState, submissionState, contestState].some(({ loading, data }) => loading && !data),
+		[ratingState, submissionState, contestState].some(
+			({ loading, data }) => loading && !data,
+		),
 	);
 
 	function pick(contest) {
@@ -78,9 +96,9 @@
 	}
 
 	// The errors on the page don't show what went wrong.
-	for (const { state, title } of DATA_SOURCES) {
+	for (const { state: source, title } of DATA_SOURCES) {
 		$effect(() => {
-			if (state.error) console.error(`${title}:`, state.error);
+			if (source.error) console.error(`${title}:`, source.error);
 		});
 	}
 </script>
@@ -90,7 +108,10 @@
 <main>
 	<section class="overview">
 		{#if !hasChart}
-			<div class="chart-placeholder" style:--header-height="{headerHeight}px">
+			<div
+				class="chart-placeholder"
+				style:--header-height="{headerHeight}px"
+			>
 				{#if isChartLoading}
 					<span class="loader-small"></span>
 				{:else if ratingState.error}
@@ -100,7 +121,14 @@
 				{/if}
 			</div>
 		{:else if cards}
-			<ProfileChart {contests} {branch} {scope} {cards} {picked} onPick={pick} />
+			<ProfileChart
+				{contests}
+				{branch}
+				{scope}
+				{cards}
+				{picked}
+				onPick={pick}
+			/>
 		{/if}
 		<header bind:offsetHeight={headerHeight}>
 			<div bind:this={cards}>
