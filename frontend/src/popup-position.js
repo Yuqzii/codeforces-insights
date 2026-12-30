@@ -14,6 +14,7 @@ function clamp(value, min, max) {
 export function popupPosition({ marker, width, height, chartWidth, cards }) {
 	const { x, y, chartBottom, ratingYs } = marker;
 	const maxLeft = Math.max(MARGIN, chartWidth - width - MARGIN);
+	const centeredLeft = clamp(x - width / 2, MARGIN, maxLeft);
 
 	function minTop(left) {
 		const isUnderCards = left < cards.right + MARKER_GAP;
@@ -24,26 +25,28 @@ export function popupPosition({ marker, width, height, chartWidth, cards }) {
 		return clamp(top, minTop(left), chartBottom - height);
 	}
 
-	const centered = clamp(x - width / 2, MARGIN, maxLeft);
-
 	function fitsCentered(top) {
 		const bottom = top + height;
 		const coversRating = ratingYs.some(ratingY => (
 			ratingY >= top - MARGIN && ratingY <= bottom + MARGIN
 		));
-		return top >= minTop(centered) && bottom <= chartBottom && !coversRating;
+		return top >= minTop(centeredLeft) && bottom <= chartBottom && !coversRating;
 	}
 
-	const above = y - MARKER_GAP - height;
-	const below = y + MARKER_GAP;
+	const aboveTop = y - MARKER_GAP - height;
+	const belowTop = y + MARKER_GAP;
 	const isHighest = ratingYs.every(ratingY => y <= ratingY);
-	const top = (isHighest ? [above, below] : [below, above]).find(fitsCentered);
-	if (top !== undefined) return { left: centered, top };
+	const centeredTops = isHighest ? [aboveTop, belowTop] : [belowTop, aboveTop];
+	const centeredTop = centeredTops.find(fitsCentered);
+	if (centeredTop !== undefined) return { left: centeredLeft, top: centeredTop };
 
-	const beside = [x + MARKER_GAP, x - MARKER_GAP - width]
-		.find(left => left >= MARGIN && left <= maxLeft);
-	if (beside !== undefined) return { left: beside, top: limitTop(y - height / 2, beside) };
+	const rightLeft = x + MARKER_GAP;
+	const leftLeft = x - MARKER_GAP - width;
+	const besideLeft = [rightLeft, leftLeft].find(left => left >= MARGIN && left <= maxLeft);
+	if (besideLeft !== undefined) {
+		return { left: besideLeft, top: limitTop(y - height / 2, besideLeft) };
+	}
 
-	const belowRatings = Math.max(y, ...ratingYs) + MARKER_GAP;
-	return { left: centered, top: limitTop(belowRatings, centered) };
+	const belowRatingsTop = Math.max(y, ...ratingYs) + MARKER_GAP;
+	return { left: centeredLeft, top: limitTop(belowRatingsTop, centeredLeft) };
 }

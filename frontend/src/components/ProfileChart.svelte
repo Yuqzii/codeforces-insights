@@ -28,15 +28,41 @@
 	const position = $derived(selectable.indexOf(described));
 	const description = $derived(described ? describe(described) : "No contests");
 
-	function describe(contest) {
-		const { official, virtual } = ratingsAt(contests, contest);
-		return [
-			contest.name,
-			formatDate(contest.time),
-			`performance ${contest.performance ?? "unknown"}`,
-			`rating ${official.value ?? "none"}`,
-			`virtual rating ${virtual.value ?? "none"}`,
-		].join(", ");
+	function draw(canvas) {
+		const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+		// Read synchronously, as reads after an await are not tracked for re-running.
+		const colors = chartColors.current;
+		const config = ratingChartConfig({
+			contests: plotted,
+			branch,
+			scope,
+			colors,
+			isWide: wideScreen.current,
+			fontSize: Math.max(11, rootFontSize * 0.8),
+			getCardBounds,
+			getPicked: () => pickedOnChart,
+			onDrawPicked: placePopup,
+		});
+
+		const observer = new ResizeObserver(() => chart?.update("none"));
+		observer.observe(cards);
+
+		let cancelled = false;
+		loadChart(colors).then((Chart) => {
+			if (cancelled) return;
+			chart = new Chart(canvas, config);
+			// The rank labels are drawn with the font.
+			document.fonts.ready.then(() => {
+				if (!cancelled) chart.draw();
+			});
+		});
+
+		return () => {
+			cancelled = true;
+			observer.disconnect();
+			chart?.destroy();
+			chart = undefined;
+		};
 	}
 
 	// The edges of the cards, relative to the chart.
@@ -59,39 +85,6 @@
 			cards: getCardBounds(),
 		});
 		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-	}
-
-	function draw(canvas) {
-		const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
-		// Read synchronously, as reads after an await are not tracked for re-running.
-		const colors = chartColors.current;
-		const config = ratingChartConfig({
-			contests: plotted,
-			branch,
-			scope,
-			colors,
-			isWide: wideScreen.current,
-			fontSize: Math.max(11, rootFontSize * 0.8),
-			getCardBounds,
-			getPicked: () => pickedOnChart,
-			onDrawPicked: placePopup,
-		});
-
-		let cancelled = false;
-		loadChart(colors).then((Chart) => {
-			if (cancelled) return;
-			chart = new Chart(canvas, config);
-			// The rank labels are drawn with the font.
-			document.fonts.ready.then(() => {
-				if (!cancelled) chart.draw();
-			});
-		});
-
-		return () => {
-			cancelled = true;
-			chart?.destroy();
-			chart = undefined;
-		};
 	}
 
 	function pickNearest(e) {
@@ -133,11 +126,16 @@
 		if (e.target.matches(":focus-visible")) onPick(selectable.at(-1));
 	}
 
-	$effect(() => {
-		const observer = new ResizeObserver(() => chart?.update("none"));
-		observer.observe(cards);
-		return () => observer.disconnect();
-	});
+	function describe(contest) {
+		const { official, virtual } = ratingsAt(contests, contest);
+		return [
+			contest.name,
+			formatDate(contest.time),
+			`performance ${contest.performance ?? "unknown"}`,
+			`rating ${official.value ?? "none"}`,
+			`virtual rating ${virtual.value ?? "none"}`,
+		].join(", ");
+	}
 
 	// The highlighted contest is drawn on the canvas.
 	$effect(() => {

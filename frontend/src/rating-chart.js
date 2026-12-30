@@ -94,9 +94,7 @@ function ratingRangeWithCutoffs(values) {
 	};
 }
 
-function timeRange(contests) {
-	const start = chartStart(contests);
-	const end = contests.at(-1).time;
+function timeRange(start, end) {
 	return start === end ? { start: start - DAY, end: end + DAY } : { start, end };
 }
 
@@ -112,6 +110,8 @@ function createScaleFitter({ lines, points, cutoffs, low, times, layout, getCard
 		const plotWidth = width - layout.side - layout.right;
 		const cardsEndTime = start
 			+ (cards.right + CARD_GAP - layout.side) / plotWidth * (end - start);
+		const ceilingUnderCards = cards.bottom + CARD_GAP + 4;
+		const ceilingBesideCards = cards.top + 12;
 
 		// The x-axis has no height until it has been laid out once.
 		const axisHeight = scales.x?.height ?? layout.estimatedAxisHeight;
@@ -124,14 +124,14 @@ function createScaleFitter({ lines, points, cutoffs, low, times, layout, getCard
 		const cutoffStarts = cutoffs.map(({ rating }) => ({ x: start, y: rating }));
 
 		// The largest number of pixels per rating point where everything fits.
-		const pixelsPerRating = Math.min(...[...points, ...crossings, ...cutoffStarts]
-			.filter(point => point.y !== low)
-			.map(point => {
-				const isUnderCards = point.x <= cardsEndTime;
-				const highestY = isUnderCards ? cards.bottom + CARD_GAP + 4 : cards.top + 12;
-				const space = plotBottom - bottomPadding - highestY;
-				return Math.max(Number.EPSILON, space / (point.y - low));
-			}));
+		let pixelsPerRating = Infinity;
+		for (const point of [...points, ...crossings, ...cutoffStarts]) {
+			if (point.y === low) continue;
+			const ceiling = point.x <= cardsEndTime ? ceilingUnderCards : ceilingBesideCards;
+			const availableHeight = plotBottom - bottomPadding - ceiling;
+			const scaleForPoint = Math.max(Number.EPSILON, availableHeight / (point.y - low));
+			pixelsPerRating = Math.min(pixelsPerRating, scaleForPoint);
+		}
 		scale.min = low - bottomPadding / pixelsPerRating;
 		scale.max = scale.min + plotBottom / pixelsPerRating;
 	};
@@ -175,15 +175,15 @@ export function ratingChartConfig({
 	contests, branch, scope, colors, isWide, fontSize, getCardBounds, getPicked, onDrawPicked,
 }) {
 	const layout = chartLayout(isWide, fontSize);
-	const visibleStart = chartStart(contests);
-	const times = timeRange(contests);
+	const start = chartStart(contests);
+	const times = timeRange(start, contests.at(-1).time);
 
-	const officialLine = cutLine(officialRatingPoints(contests, layout), visibleStart);
-	const virtualLine = cutLine(virtualRatingPoints(contests, branch, layout), visibleStart);
+	const officialLine = cutLine(officialRatingPoints(contests, layout), start);
+	const virtualLine = cutLine(virtualRatingPoints(contests, branch, layout), start);
 	const lines = [officialLine, virtualLine];
 	const performances = performanceDataset(
 		contests.filter(contest => (
-			contest.performance !== undefined && contest.time >= visibleStart
+			contest.performance !== undefined && contest.time >= start
 		)),
 		scope,
 		colors.green,
@@ -191,7 +191,7 @@ export function ratingChartConfig({
 	);
 
 	const points = [
-		...lines.flatMap(line => visiblePoints(line, visibleStart)),
+		...lines.flatMap(line => visiblePoints(line, start)),
 		...performances.data,
 	];
 	const { low, high } = ratingRangeWithCutoffs(points.map(point => point.y));
@@ -202,7 +202,7 @@ export function ratingChartConfig({
 	});
 	const marks = ratingMarksPlugin({
 		cutoffs,
-		branch: branch?.time >= visibleStart ? branch : undefined,
+		branch: branch?.time >= start ? branch : undefined,
 		layout,
 		colors,
 		getCardBounds,

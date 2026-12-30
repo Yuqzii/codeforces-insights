@@ -19,17 +19,18 @@ function pointTangents(points) {
 	});
 
 	// Limits the tangents so that the curve never goes past the points.
-	slopes.forEach((slope, i) => {
+	for (let i = 0; i < slopes.length; i++) {
+		const slope = slopes[i];
 		if (slope === 0) {
 			tangents[i] = 0;
 			tangents[i + 1] = 0;
-			return;
+			continue;
 		}
 		const length = Math.hypot(tangents[i] / slope, tangents[i + 1] / slope);
-		if (length <= 3) return;
+		if (length <= 3) continue;
 		tangents[i] *= 3 / length;
 		tangents[i + 1] *= 3 / length;
-	});
+	}
 
 	return tangents;
 }

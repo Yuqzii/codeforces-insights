@@ -54,7 +54,8 @@ function drawRankGlow({ ctx, width, height, scales: { y } }, cutoffs) {
 function selectLabels(lines, fontSize) {
 	const labels = [lines[0], lines.at(-1)];
 	const minDistance = fontSize + RANK_LABEL_SPACING;
-	for (const line of lines.slice(1, -1).reverse()) {
+	for (let i = lines.length - 2; i >= 1; i--) {
+		const line = lines[i];
 		if (labels.every(label => Math.abs(label.lineY - line.lineY) >= minDistance))
 			labels.push(line);
 	}
