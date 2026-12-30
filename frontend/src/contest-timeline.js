@@ -98,16 +98,20 @@ function virtualContests(virtual, submissions, details) {
 }
 
 // @param submissions The user's submissions to the problem, in this or a parallel contest.
-function problemStatus(submissions, { contestId, isVirtual }) {
+function problemStatus(submissions, { contestId, isVirtual, time }) {
 	const participantType = isVirtual ? "VIRTUAL" : "CONTESTANT";
-	const accepted = submissions.filter(sub => sub.verdict === "OK");
+	// Submissions made before a virtual session started don't belong to it or its upsolves.
+	const relevant = isVirtual
+		? submissions.filter(sub => sub.creationTimeSeconds * 1000 >= time)
+		: submissions;
+	const accepted = relevant.filter(sub => sub.verdict === "OK");
 	const isSolvedInContest = accepted.some(sub => (
 		sub.contestId === contestId && sub.author.participantType === participantType
 	));
 
 	if (isSolvedInContest) return "solved";
 	if (accepted.length > 0) return "upsolved";
-	if (submissions.length > 0) return "attempted";
+	if (relevant.length > 0) return "attempted";
 	return "none";
 }
 
