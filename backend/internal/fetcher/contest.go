@@ -41,8 +41,7 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 	if err != nil {
 		if errors.Is(err, codeforces.ErrRatingChangesUnavailable) {
 			// Insert to avoid refetch, usually means the contest was unrated.
-			_, err = f.contestRepo.UpsertContest(ctx, contest)
-			return err
+			return f.insertContestDB(ctx, contest, nil, standings.Problems)
 		}
 		return fmt.Errorf("getting contest ratings: %w", err)
 	}
@@ -56,11 +55,10 @@ func (f *fetcher) FetchContest(ctx context.Context, contest *codeforces.Contest)
 
 	if !hasRatingInfo {
 		if contestIsOld(contest) {
-			// Only insert the contest, no contestants as they don't have any rating info.
+			// Only insert the contest and its problems, no contestants as they don't have any rating info.
 			// This is to avoid calling the Codeforces API many times for the same contest,
 			// when we could just store it to indicate that we already have all available data.
-			_, err = f.contestRepo.UpsertContest(ctx, contest)
-			return err
+			return f.insertContestDB(ctx, contest, nil, standings.Problems)
 		}
 
 		return fmt.Errorf("contest %d: %w", contest.ID, ErrNoRatingInfo)
