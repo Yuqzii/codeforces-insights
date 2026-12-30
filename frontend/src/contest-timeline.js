@@ -24,11 +24,12 @@ function isPublicVirtual(sub) {
 
 // The IDs of all contests the user has participated in, both officially and virtually.
 export function participatedContestIds(ratings, submissions, virtual) {
-	return [...new Set([
-		...ratings.map(rating => rating.contestId),
-		...submissions.filter(isPublicVirtual).map(sub => sub.contestId),
-		...virtual.map(result => result.contestId),
-	])];
+	const officialIds = ratings.map(rating => rating.contestId);
+	const virtualSubmissionIds = submissions.filter(isPublicVirtual).map(sub => sub.contestId);
+	const virtualResultIds = virtual.map(result => result.contestId);
+
+	const ids = new Set([...officialIds, ...virtualSubmissionIds, ...virtualResultIds]);
+	return [...ids];
 }
 
 export function indexContests(contests) {
@@ -120,20 +121,25 @@ function contestProblems(contest, details, submissionsByContest) {
 	const parallelSubmissions = (details?.parallel ?? [])
 		.flatMap(id => submissionsByContest.get(id) ?? []);
 
-	// The backend might not know about all problems.
-	const problems = new Map((details?.problems ?? []).map(problem => [problem.index, problem]));
-	submissions.forEach(({ problem }) => problems.set(problem.index, problem));
+	// The backend might not know about all problems, so the submitted ones are added too.
+	const problems = new Map();
+	for (const problem of details?.problems ?? []) problems.set(problem.index, problem);
+	for (const { problem } of submissions) problems.set(problem.index, problem);
 
-	return [...problems.values()]
-		.sort((a, b) => a.index.localeCompare(b.index, "en", { numeric: true }))
-		.map(({ index, name }) => {
-			// Divisions share problems, but with different contest IDs and indices.
-			const problemSubmissions = [
-				...submissions.filter(sub => sub.problem.index === index),
-				...parallelSubmissions.filter(sub => name && sub.problem.name === name),
-			];
-			return { index, status: problemStatus(problemSubmissions, contest) };
-		});
+	// Divisions share problems, but with different contest IDs and indices, so the parallel
+	// contests are matched by name.
+	function submissionsTo({ index, name }) {
+		const own = submissions.filter(sub => sub.problem.index === index);
+		if (!name) return own;
+		const parallel = parallelSubmissions.filter(sub => sub.problem.name === name);
+		return [...own, ...parallel];
+	}
+
+	const byIndex = (a, b) => a.index.localeCompare(b.index, "en", { numeric: true });
+	return [...problems.values()].sort(byIndex).map(problem => ({
+		index: problem.index,
+		status: problemStatus(submissionsTo(problem), contest),
+	}));
 }
 
 // Combines everything known about the user's contests, in chronological order.

@@ -10,7 +10,9 @@ export function loadSession() {
 	session.start();
 	getSession()
 		.then(data => {
-			login.expired = !data && (login.expired || session.data !== null);
+			// Losing a session that was loaded means it expired.
+			if (data) login.expired = false;
+			else if (session.data) login.expired = true;
 			session.succeed(data);
 		})
 		.catch(err => session.fail(err));

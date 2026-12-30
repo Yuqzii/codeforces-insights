@@ -5,11 +5,11 @@ export const ANIM_DURATION = 750; // Time in ms.
 // Keeps one accepted submission for each problem, in chronological order.
 function filterSolved(submissions) {
 	const solvedByProblem = {};
-	submissions
-		.filter(sub => sub.verdict === "OK")
-		.forEach(sub => {
-			solvedByProblem[`${sub.contestId}${sub.problem.index}`] ??= sub;
-		});
+	for (const sub of submissions) {
+		if (sub.verdict !== "OK") continue;
+		const problemId = `${sub.contestId}${sub.problem.index}`;
+		solvedByProblem[problemId] ??= sub; // Keeps the first one found.
+	}
 
 	return Object.values(solvedByProblem)
 		.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
