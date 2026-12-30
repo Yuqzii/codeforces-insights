@@ -1,11 +1,10 @@
 <script>
 	import { MediaQuery } from "svelte/reactivity";
-	import Rating from "./Rating.svelte";
+	import PerformancePopup from "./PerformancePopup.svelte";
 	import { chartColors } from "../chart-state.svelte.js";
 	import { isInScope, isPlotted, ratingsAt } from "../contest-timeline.js";
 	import { formatDate } from "../format-date.js";
 	import { loadChart } from "../load-chart.js";
-	import { popupPosition } from "../popup-position.js";
 	import { chartStart, ratingChartConfig } from "../rating-chart.js";
 
 	const wideScreen = new MediaQuery("min-width: 700px");
@@ -15,20 +14,20 @@
 
 	let chart = $state.raw();
 	let container = $state();
-	let popup = $state();
+	let performancePopup = $state.raw();
 
 	const plotted = $derived(contests.filter(isPlotted));
-	const start = $derived(chartStart(plotted));
+	const chartStartTime = $derived(chartStart(plotted));
 	const selectable = $derived(plotted.filter((contest) => (
-		contest.time >= start && isInScope(contest, scope)
+		contest.time >= chartStartTime && isInScope(contest, scope)
 	)));
 	// A contest picked in the list can be older than the chart.
-	const pickedOnChart = $derived(picked?.time >= start ? picked : undefined);
-	const described = $derived(picked ?? selectable.at(-1));
-	const position = $derived(selectable.indexOf(described));
-	const description = $derived(described ? describe(described) : "No contests");
+	const pickedOnChart = $derived(picked?.time >= chartStartTime ? picked : undefined);
+	const ariaContest = $derived(picked ?? selectable.at(-1));
+	const activeIndex = $derived(selectable.indexOf(ariaContest));
+	const ariaText = $derived(ariaContest ? describe(ariaContest) : "No contests");
 
-	function draw(canvas) {
+	function mountChart(canvas) {
 		const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
 		// Read synchronously, as reads after an await are not tracked for re-running.
 		const colors = chartColors.current;
@@ -41,7 +40,10 @@
 			fontSize: Math.max(11, rootFontSize * 0.8),
 			getCardBounds,
 			getPicked: () => pickedOnChart,
-			onDrawPicked: placePopup,
+		});
+		config.plugins.push({
+			id: "performancePopup",
+			afterDatasetsDraw: (chart) => performancePopup.place(chart),
 		});
 
 		const observer = new ResizeObserver(() => chart?.update("none"));
@@ -76,17 +78,6 @@
 		};
 	}
 
-	function placePopup(marker) {
-		const { left, top } = popupPosition({
-			marker,
-			width: popup.offsetWidth,
-			height: popup.offsetHeight,
-			chartWidth: container.clientWidth,
-			cards: getCardBounds(),
-		});
-		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
-	}
-
 	function pickNearest(e) {
 		if (!chart || selectable.length === 0) return;
 
@@ -102,7 +93,7 @@
 		if (e.key === "Escape") onPick(undefined);
 
 		const last = selectable.length - 1;
-		const current = picked ? position : last;
+		const current = picked ? activeIndex : last;
 		const next = {
 			ArrowLeft: current - 1,
 			ArrowDown: current - 1,
@@ -151,27 +142,18 @@
 		aria-label="Rating history"
 		aria-valuemin="1"
 		aria-valuemax={Math.max(1, selectable.length)}
-		aria-valuenow={Math.max(1, position + 1)}
-		aria-valuetext={description}
+		aria-valuenow={Math.max(1, activeIndex + 1)}
+		aria-valuetext={ariaText}
 		onpointermove={pickNearest}
 		onpointerdown={pickNearest}
 		onpointerleave={handleLeave}
 		onfocus={handleFocus}
 		onblur={() => onPick(undefined)}
 		onkeydown={handleKey}
-		{@attach draw}
+		{@attach mountChart}
 	></canvas>
 </div>
-<div
-	class="popup depth-2"
-	class:diamond={pickedOnChart?.isVirtual}
-	hidden={pickedOnChart?.performance === undefined}
-	aria-hidden="true"
-	bind:this={popup}
->
-	<span class="key">Performance</span>
-	<Rating value={pickedOnChart?.performance} />
-</div>
+<PerformancePopup contest={pickedOnChart} {container} {getCardBounds} bind:this={performancePopup} />
 
 <style>
 	.chart {
@@ -191,40 +173,6 @@
 	canvas:focus-visible {
 		outline: 2px solid var(--blue);
 		outline-offset: -2px;
-	}
-
-	.popup {
-		position: absolute;
-		z-index: 2;
-		top: 0;
-		left: 0;
-		width: max-content;
-		max-width: calc(100% - 16px);
-		padding: 0.5rem 0.8rem;
-		box-sizing: border-box;
-		border-radius: 0.5rem;
-		line-height: 1.4;
-		pointer-events: none;
-	}
-
-	.key {
-		margin-right: 0.4em;
-		color: var(--green);
-	}
-
-	.key::before {
-		content: "";
-		display: inline-block;
-		width: 0.55em;
-		height: 0.55em;
-		margin-right: 0.5em;
-		border-radius: 50%;
-		background: var(--green);
-	}
-
-	.diamond .key::before {
-		border-radius: 0;
-		transform: rotate(45deg) scale(0.9);
 	}
 
 	@keyframes draw {

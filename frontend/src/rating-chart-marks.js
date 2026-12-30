@@ -144,23 +144,10 @@ function drawPickedContest(chart, contest, colors, cards) {
 	}
 }
 
-// Where the popup with the contest's performance can be placed.
-function popupAnchor({ scales: { x, y } }, contest) {
-	return {
-		x: x.getPixelForValue(contest.time),
-		y: y.getPixelForValue(contest.performance),
-		chartBottom: y.bottom,
-		ratingYs: [contest.rating, contest.virtualRating]
-			.filter(rating => rating !== undefined)
-			.map(rating => y.getPixelForValue(rating)),
-	};
-}
-
 // @param cutoffs The rank cutoffs to draw a line for, in ascending order.
 // @param branch Where the virtual rating splits off, if that is on the chart.
-// @param getCardBounds, getPicked, onDrawPicked See ratingChartConfig.
 export function ratingMarksPlugin({
-	cutoffs, branch, layout, colors, getCardBounds, getPicked, onDrawPicked,
+	cutoffs, branch, layout, colors, getCardBounds, getPicked,
 }) {
 	return {
 		id: "ratingMarks",
@@ -179,7 +166,6 @@ export function ratingMarksPlugin({
 			const picked = getPicked();
 			if (!picked) return;
 			drawPickedContest(chart, picked, colors, getCardBounds());
-			if (picked.performance !== undefined) onDrawPicked(popupAnchor(chart, picked));
 		},
 	};
 }

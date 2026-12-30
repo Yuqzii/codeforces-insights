@@ -13,6 +13,67 @@ export function chartStart(contests) {
 	return Math.max(contests[0].time, contests.at(-1).time - YEAR);
 }
 
+export function ratingChartConfig({
+	contests, branch, scope, colors, isWide, fontSize, getCardBounds, getPicked,
+}) {
+	const layout = chartLayout(isWide, fontSize);
+	const start = chartStart(contests);
+	const times = timeRange(start, contests.at(-1).time);
+
+	const officialLine = cutLine(officialRatingPoints(contests, layout), start);
+	const virtualLine = cutLine(virtualRatingPoints(contests, branch, layout), start);
+	const lines = [officialLine, virtualLine];
+	const performances = performanceDataset(
+		contests.filter(contest => (
+			contest.performance !== undefined && contest.time >= start
+		)),
+		scope,
+		colors.green,
+		layout,
+	);
+
+	const points = [
+		...lines.flatMap(line => visiblePoints(line, start)),
+		...performances.data,
+	];
+	const { low, high } = ratingRangeWithCutoffs(points.map(point => point.y));
+	const cutoffs = rankCutoffs.filter(({ rating }) => rating >= low && rating <= high);
+	const onFitScale = scale => fitYAxis(scale, {
+		lines, points, cutoffs, low, times, layout, cards: getCardBounds(),
+	});
+
+	const marks = ratingMarksPlugin({
+		cutoffs,
+		branch: branch?.time >= start ? branch : undefined,
+		layout,
+		colors,
+		getCardBounds,
+		getPicked,
+	});
+	const datasets = [
+		lineDataset(officialLine, {
+			color: colors.orange,
+			isDimmed: scope === "virtual",
+			isVirtual: false,
+			lineWidth: layout.lineWidth,
+		}),
+		lineDataset(virtualLine, {
+			color: colors.aqua,
+			isDimmed: scope === "official",
+			isVirtual: true,
+			lineWidth: layout.lineWidth,
+		}),
+		performances,
+	];
+
+	return {
+		type: "line",
+		plugins: [marks],
+		data: { datasets },
+		options: chartOptions({ times, low, layout, colors, onFitScale }),
+	};
+}
+
 // Sizes in px. Narrow screens have less space around the lines.
 function chartLayout(isWide, fontSize) {
 	const side = isWide ? 24 : 12;
@@ -98,43 +159,38 @@ function timeRange(start, end) {
 	return start === end ? { start: start - DAY, end: end + DAY } : { start, end };
 }
 
-// Returns a function setting the limits of the y-axis, so that the lines are as steep as the
-// section allows without anything ending up behind the cards.
-function createScaleFitter({ lines, points, cutoffs, low, times, layout, getCardBounds }) {
+// Makes the lines as steep as possible without anything ending up behind the cards.
+function fitYAxis(scale, { lines, points, cutoffs, low, times, layout, cards }) {
+	const { width, height, scales } = scale.chart;
 	const { start, end } = times;
 	const bottomPadding = Math.ceil(layout.fontSize / 2) + 6; // Leaves room for the lowest label.
+	const plotWidth = width - layout.side - layout.right;
+	const cardsEndTime = start
+		+ (cards.right + CARD_GAP - layout.side) / plotWidth * (end - start);
+	const ceilingUnderCards = cards.bottom + CARD_GAP + 4;
+	const ceilingBesideCards = cards.top + 12;
 
-	return scale => {
-		const { width, height, scales } = scale.chart;
-		const cards = getCardBounds();
-		const plotWidth = width - layout.side - layout.right;
-		const cardsEndTime = start
-			+ (cards.right + CARD_GAP - layout.side) / plotWidth * (end - start);
-		const ceilingUnderCards = cards.bottom + CARD_GAP + 4;
-		const ceilingBesideCards = cards.top + 12;
+	// The x-axis has no height until it has been laid out once.
+	const axisHeight = scales.x?.height ?? layout.estimatedAxisHeight;
+	const plotBottom = height - layout.bottom - axisHeight;
 
-		// The x-axis has no height until it has been laid out once.
-		const axisHeight = scales.x?.height ?? layout.estimatedAxisHeight;
-		const plotBottom = height - layout.bottom - axisHeight;
+	// The lines can go behind the corner of the cards even when no point does.
+	const crossings = lines
+		.map(line => ({ x: cardsEndTime, y: curveValueAt(line.points, cardsEndTime) }))
+		.filter(crossing => crossing.y !== undefined);
+	const cutoffStarts = cutoffs.map(({ rating }) => ({ x: start, y: rating }));
 
-		// The lines can go behind the corner of the cards even when no point does.
-		const crossings = lines
-			.map(line => ({ x: cardsEndTime, y: curveValueAt(line.points, cardsEndTime) }))
-			.filter(crossing => crossing.y !== undefined);
-		const cutoffStarts = cutoffs.map(({ rating }) => ({ x: start, y: rating }));
-
-		// The largest number of pixels per rating point where everything fits.
-		let pixelsPerRating = Infinity;
-		for (const point of [...points, ...crossings, ...cutoffStarts]) {
-			if (point.y === low) continue;
-			const ceiling = point.x <= cardsEndTime ? ceilingUnderCards : ceilingBesideCards;
-			const availableHeight = plotBottom - bottomPadding - ceiling;
-			const scaleForPoint = Math.max(Number.EPSILON, availableHeight / (point.y - low));
-			pixelsPerRating = Math.min(pixelsPerRating, scaleForPoint);
-		}
-		scale.min = low - bottomPadding / pixelsPerRating;
-		scale.max = scale.min + plotBottom / pixelsPerRating;
-	};
+	// The largest number of pixels per rating point where everything fits.
+	let pixelsPerRating = Infinity;
+	for (const point of [...points, ...crossings, ...cutoffStarts]) {
+		if (point.y === low) continue;
+		const ceiling = point.x <= cardsEndTime ? ceilingUnderCards : ceilingBesideCards;
+		const availableHeight = plotBottom - bottomPadding - ceiling;
+		const scaleForPoint = Math.max(Number.EPSILON, availableHeight / (point.y - low));
+		pixelsPerRating = Math.min(pixelsPerRating, scaleForPoint);
+	}
+	scale.min = low - bottomPadding / pixelsPerRating;
+	scale.max = scale.min + plotBottom / pixelsPerRating;
 }
 
 function lineDataset({ points, startsOutside }, { color, isDimmed, isVirtual, lineWidth }) {
@@ -166,95 +222,31 @@ function performanceDataset(contests, scope, color, { circleRadius, diamondRadiu
 	};
 }
 
-// @param contests Contests with at least one known rating or performance, in chronological order.
-// @param getCardBounds Returns the edges of the cards the chart must stay clear of, in px relative
-// to the chart.
-// @param getPicked Returns the highlighted contest, if any.
-// @param onDrawPicked Called with where to place the popup when the highlighted contest is drawn.
-export function ratingChartConfig({
-	contests, branch, scope, colors, isWide, fontSize, getCardBounds, getPicked, onDrawPicked,
-}) {
-	const layout = chartLayout(isWide, fontSize);
-	const start = chartStart(contests);
-	const times = timeRange(start, contests.at(-1).time);
-
-	const officialLine = cutLine(officialRatingPoints(contests, layout), start);
-	const virtualLine = cutLine(virtualRatingPoints(contests, branch, layout), start);
-	const lines = [officialLine, virtualLine];
-	const performances = performanceDataset(
-		contests.filter(contest => (
-			contest.performance !== undefined && contest.time >= start
-		)),
-		scope,
-		colors.green,
-		layout,
-	);
-
-	const points = [
-		...lines.flatMap(line => visiblePoints(line, start)),
-		...performances.data,
-	];
-	const { low, high } = ratingRangeWithCutoffs(points.map(point => point.y));
-	const cutoffs = rankCutoffs.filter(({ rating }) => rating >= low && rating <= high);
-
-	const fitScale = createScaleFitter({
-		lines, points, cutoffs, low, times, layout, getCardBounds,
-	});
-	const marks = ratingMarksPlugin({
-		cutoffs,
-		branch: branch?.time >= start ? branch : undefined,
-		layout,
-		colors,
-		getCardBounds,
-		getPicked,
-		onDrawPicked,
-	});
-
+function chartOptions({ times, low, layout, colors, onFitScale }) {
 	return {
-		type: "line",
-		plugins: [marks],
-		data: {
-			datasets: [
-				lineDataset(officialLine, {
-					color: colors.orange,
-					isDimmed: scope === "virtual",
-					isVirtual: false,
-					lineWidth: layout.lineWidth,
-				}),
-				lineDataset(virtualLine, {
-					color: colors.aqua,
-					isDimmed: scope === "official",
-					isVirtual: true,
-					lineWidth: layout.lineWidth,
-				}),
-				performances,
-			],
-		},
-		options: {
-			animation: false,
-			events: [],
-			clip: false,
-			maintainAspectRatio: false,
-			layout: { padding: { left: layout.side, right: layout.right, bottom: layout.bottom } },
-			plugins: { legend: { display: false }, tooltip: { enabled: false } },
-			scales: {
-				x: {
-					type: "time",
-					min: times.start,
-					max: times.end,
-					time: { unit: "month", displayFormats: { month: "MMM yyyy" } },
-					grid: { display: false, tickLength: layout.tickLength },
-					border: { display: false },
-					ticks: {
-						maxRotation: 0,
-						autoSkipPadding: 40,
-						padding: layout.tickPadding,
-						color: `${colors.fg}a6`,
-						font: { family: CHART_FONT, size: fontSize },
-					},
+		animation: false,
+		events: [],
+		clip: false,
+		maintainAspectRatio: false,
+		layout: { padding: { left: layout.side, right: layout.right, bottom: layout.bottom } },
+		plugins: { legend: { display: false }, tooltip: { enabled: false } },
+		scales: {
+			x: {
+				type: "time",
+				min: times.start,
+				max: times.end,
+				time: { unit: "month", displayFormats: { month: "MMM yyyy" } },
+				grid: { display: false, tickLength: layout.tickLength },
+				border: { display: false },
+				ticks: {
+					maxRotation: 0,
+					autoSkipPadding: 40,
+					padding: layout.tickPadding,
+					color: `${colors.fg}a6`,
+					font: { family: CHART_FONT, size: layout.fontSize },
 				},
-				y: { display: false, bounds: "data", min: low, afterDataLimits: fitScale },
 			},
+			y: { display: false, bounds: "data", min: low, afterDataLimits: onFitScale },
 		},
 	};
 }
