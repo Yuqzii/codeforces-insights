@@ -1,6 +1,6 @@
 <script>
 	import { tick, onMount } from "svelte";
-	import { search } from "../search-state.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
 	import { searchFromURL, searchUser } from "../search.js";
 	import AnalyticsSection from "./AnalyticsSection.svelte";
 	import PracticeSection from "./PracticeSection.svelte";

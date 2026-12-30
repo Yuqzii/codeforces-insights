@@ -1,6 +1,6 @@
 <script>
 	import Rating from "./Rating.svelte";
-	import { popupPosition } from "../popup-position.js";
+	import { popupPosition } from "../chart/popup-position.js";
 
 	const { contest, container, getCardBounds } = $props();
 

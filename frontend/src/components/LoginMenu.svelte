@@ -1,8 +1,8 @@
 <script>
 	import Dropdown from "./Dropdown.svelte";
 	import { LOGIN_URL } from "../api.js";
-	import { session, login, logOut } from "../auth.svelte.js";
-	import { PROFILE_PATH, navigate } from "../route.svelte.js";
+	import { session, login, logOut } from "../state/auth.svelte.js";
+	import { PROFILE_PATH, navigate } from "../state/route.svelte.js";
 
 	let logoutFailed = $state(false);
 

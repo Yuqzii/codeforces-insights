@@ -1,5 +1,5 @@
 <script>
-	import { getRatingColor } from "../chart-state.svelte.js";
+	import { getRatingColor } from "../state/chart-state.svelte.js";
 	import { observeAndAnimate } from "../entrance-anim.js";
 
 	const PROBLEMSET_URL = "https://codeforces.com/problemset/problem";

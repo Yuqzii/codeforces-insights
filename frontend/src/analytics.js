@@ -5,15 +5,15 @@ import {
 	resetProblems,
 	setRatingRangeForUser,
 	startProblems,
-} from "./recommendation.svelte.js";
+} from "./state/recommendation.svelte.js";
 import {
 	performanceState,
 	ratingState,
 	solvedStats,
 	submissionState,
 	toPerformanceRequest,
-} from "./chart-state.svelte.js";
-import { user } from "./user.svelte.js";
+} from "./state/chart-state.svelte.js";
+import { user } from "./state/user.svelte.js";
 
 let controller = new AbortController();
 

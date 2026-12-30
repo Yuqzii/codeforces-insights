@@ -9,7 +9,7 @@
 		ratingRanges,
 		ratingState,
 		solvedStats,
-	} from "../chart-state.svelte.js";
+	} from "../state/chart-state.svelte.js";
 
 	const DATA_SOURCES = [
 		{ title: "Couldn't load ratings", state: ratingState },

@@ -1,6 +1,6 @@
 <script>
-	import { chartColors } from "../chart-state.svelte.js";
-	import { loadChart } from "../load-chart.js";
+	import { chartColors } from "../state/chart-state.svelte.js";
+	import { loadChart } from "../chart/load-chart.js";
 
 	const { config, label, square = false } = $props();
 

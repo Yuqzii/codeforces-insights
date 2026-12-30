@@ -1,11 +1,11 @@
 <script>
 	import { MediaQuery } from "svelte/reactivity";
 	import PerformancePopup from "./PerformancePopup.svelte";
-	import { chartColors } from "../chart-state.svelte.js";
+	import { chartColors } from "../state/chart-state.svelte.js";
 	import { isInScope, isPlotted, ratingsAt } from "../contest-timeline.js";
 	import { formatDate } from "../format-date.js";
-	import { loadChart } from "../load-chart.js";
-	import { chartStart, ratingChartConfig } from "../rating-chart.js";
+	import { loadChart } from "../chart/load-chart.js";
+	import { chartStart, ratingChartConfig } from "../chart/rating-chart.js";
 
 	const wideScreen = new MediaQuery("min-width: 700px");
 

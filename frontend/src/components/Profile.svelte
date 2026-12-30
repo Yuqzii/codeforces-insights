@@ -9,14 +9,14 @@
 		performanceState,
 		ratingState,
 		submissionState,
-	} from "../chart-state.svelte.js";
+	} from "../state/chart-state.svelte.js";
 	import {
 		buildTimeline,
 		findBranchPoint,
 		isPlotted,
 		ratingsAt,
 	} from "../contest-timeline.js";
-	import { contestState, virtualState } from "../profile.svelte.js";
+	import { contestState, virtualState } from "../state/profile.svelte.js";
 
 	const DATA_SOURCES = [
 		{

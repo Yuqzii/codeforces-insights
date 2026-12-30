@@ -2,9 +2,9 @@
 	import Dropdown from "./Dropdown.svelte";
 	import LoginMenu from "./LoginMenu.svelte";
 	import Logo from "./Logo.svelte";
-	import { getColors } from "../chart-state.svelte.js";
-	import { HOME_PATH, navigate, route } from "../route.svelte.js";
-	import { search } from "../search-state.svelte.js";
+	import { getColors } from "../state/chart-state.svelte.js";
+	import { HOME_PATH, navigate, route } from "../state/route.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
 
 	const DEFAULT_THEME = "theme-catppuccin";
 	const THEMES = [

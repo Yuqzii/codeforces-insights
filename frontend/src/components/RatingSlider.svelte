@@ -1,12 +1,12 @@
 <script>
-	import { getRatingColor } from "../chart-state.svelte.js";
+	import { getRatingColor } from "../state/chart-state.svelte.js";
 	import {
 		MIN_RATING,
 		MAX_RATING,
 		ratingRange,
 		setMinRating,
 		setMaxRating,
-	} from "../recommendation.svelte.js";
+	} from "../state/recommendation.svelte.js";
 
 	const INPUT_WAIT = 300; // Time in ms.
 	const INTERVAL_SIZE = MAX_RATING - MIN_RATING;

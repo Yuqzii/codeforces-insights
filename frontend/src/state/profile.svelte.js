@@ -1,8 +1,8 @@
-import { resetAnalytics, updateAnalytics } from "./analytics.js";
-import { getContests, getPercentile, getVirtualPerformance } from "./api.js";
+import { resetAnalytics, updateAnalytics } from "../analytics.js";
+import { getContests, getPercentile, getVirtualPerformance } from "../api.js";
 import { expireSession } from "./auth.svelte.js";
 import { ratingState, submissionState } from "./chart-state.svelte.js";
-import { indexContests, participatedContestIds } from "./contest-timeline.js";
+import { indexContests, participatedContestIds } from "../contest-timeline.js";
 import { RequestState } from "./request-state.svelte.js";
 
 // The user whose data is loaded, or null when no profile is open.

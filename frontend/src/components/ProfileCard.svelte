@@ -1,8 +1,8 @@
 <script>
 	import Rating from "./Rating.svelte";
 	import { formatDate } from "../format-date.js";
-	import { percentileState } from "../profile.svelte.js";
-	import { user } from "../user.svelte.js";
+	import { percentileState } from "../state/profile.svelte.js";
+	import { user } from "../state/user.svelte.js";
 
 	const { handle, contest } = $props();
 

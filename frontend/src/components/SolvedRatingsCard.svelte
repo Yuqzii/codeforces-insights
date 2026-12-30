@@ -3,7 +3,7 @@
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
 	import { observeAndAnimate } from "../entrance-anim.js";
-	import { ANIM_DURATION, chartColors, solvedStats } from "../chart-state.svelte.js";
+	import { ANIM_DURATION, chartColors, solvedStats } from "../state/chart-state.svelte.js";
 
 	// The compact version only has a short title and the chart.
 	const { compact = false } = $props();

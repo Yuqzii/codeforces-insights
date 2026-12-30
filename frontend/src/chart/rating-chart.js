@@ -1,4 +1,4 @@
-import { isInScope } from "./contest-timeline.js";
+import { isInScope } from "../contest-timeline.js";
 import { curveValueAt } from "./monotone-curve.js";
 import { CARD_GAP, CHART_FONT, rankCutoffs, ratingMarksPlugin } from "./rating-chart-marks.js";
 

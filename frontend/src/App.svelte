@@ -1,7 +1,7 @@
 <script>
 	import { onMount } from "svelte";
-	import { loadSession, readLoginResult } from "./auth.svelte.js";
-	import { HOME_PATH, PROFILE_PATH, navigate, route, syncRoute } from "./route.svelte.js";
+	import { loadSession, readLoginResult } from "./state/auth.svelte.js";
+	import { HOME_PATH, PROFILE_PATH, navigate, route, syncRoute } from "./state/route.svelte.js";
 	import HomePage from "./components/HomePage.svelte";
 	import ProfilePage from "./components/ProfilePage.svelte";
 

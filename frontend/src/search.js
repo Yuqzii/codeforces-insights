@@ -1,5 +1,5 @@
 import { updateAnalytics } from "./analytics.js";
-import { search } from "./search-state.svelte.js";
+import { search } from "./state/search-state.svelte.js";
 
 export function searchFromURL(onReveal) {
 	const handle = new URLSearchParams(window.location.search).get("handle");

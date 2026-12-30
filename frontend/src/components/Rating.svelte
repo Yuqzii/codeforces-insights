@@ -1,5 +1,5 @@
 <script>
-	import { getRatingColor } from "../chart-state.svelte.js";
+	import { getRatingColor } from "../state/chart-state.svelte.js";
 
 	const { value } = $props();
 </script>

@@ -1,6 +1,6 @@
 <script>
 	import { toggleNavInput } from "../search.js";
-	import { search } from "../search-state.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
 	import Logo from "./Logo.svelte";
 
 	const { onSearch } = $props();

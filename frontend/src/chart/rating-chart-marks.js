@@ -1,5 +1,5 @@
 // Draws what Chart.js can't: the rank lines, and the markers of the highlighted contest.
-import { ratingRanges } from "./chart-state.svelte.js";
+import { ratingRanges } from "../state/chart-state.svelte.js";
 
 export const CHART_FONT = '"Fira Code", monospace';
 export const CARD_GAP = 24; // Distance in px between the cards and anything on the chart.

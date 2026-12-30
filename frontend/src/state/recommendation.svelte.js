@@ -1,4 +1,4 @@
-import { getRecommendedProblems } from "./api.js";
+import { getRecommendedProblems } from "../api.js";
 import { RequestState } from "./request-state.svelte.js";
 
 export const MIN_RATING = 800;

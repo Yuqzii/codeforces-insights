@@ -4,9 +4,9 @@
 	import NavBar from "./NavBar.svelte";
 	import Profile from "./Profile.svelte";
 	import { LOGIN_URL } from "../api.js";
-	import { login, session } from "../auth.svelte.js";
-	import { closeProfile, openProfile, profile } from "../profile.svelte.js";
-	import { search } from "../search-state.svelte.js";
+	import { login, session } from "../state/auth.svelte.js";
+	import { closeProfile, openProfile, profile } from "../state/profile.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
 
 	const { onSearch } = $props();
 

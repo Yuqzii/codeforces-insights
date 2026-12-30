@@ -1,6 +1,6 @@
-import { getSession, logout } from "./api.js";
+import { getSession, logout } from "../api.js";
 import { RequestState } from "./request-state.svelte.js";
-import { takeURLParam } from "./search.js";
+import { takeURLParam } from "../search.js";
 
 // The data is null when the user is not logged in.
 export const session = new RequestState();
