@@ -7,7 +7,7 @@
 	import SolvedSection from "./SolvedSection.svelte";
 	import { performanceState, ratingState, submissionState } from "../chart-state.svelte.js";
 	import { buildTimeline, findBranchPoint, isPlotted, ratingsAt } from "../contest-timeline.js";
-	import { contestState, retryVirtual, virtualState } from "../profile.svelte.js";
+	import { contestState, virtualState } from "../profile.svelte.js";
 
 	const DATA_SOURCES = [
 		{
@@ -24,7 +24,6 @@
 			state: virtualState,
 			title: "Couldn't load virtual ratings",
 			message: "Your official rating and contests are still shown.",
-			onRetry: retryVirtual,
 		},
 		{
 			state: submissionState,

@@ -13,7 +13,6 @@
 		{ value: "virtual", label: "Virtual" },
 	];
 
-	// Errors have a title, message, and optional retry action.
 	const { contests, scope, picked, loading, errors, onScope, onPick } = $props();
 
 	let hasChangedView = $state(false);
@@ -67,8 +66,8 @@
 		</div>
 	</div>
 
-	{#each errors as { title, message, onRetry } (title)}
-		<Error {title} {message} {onRetry} />
+	{#each errors as { title, message } (title)}
+		<Error {title} {message} />
 	{/each}
 
 	{#if loading}
