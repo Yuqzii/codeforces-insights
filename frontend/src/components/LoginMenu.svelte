@@ -65,7 +65,7 @@
 
 	@media (max-width: 600px) {
 		.login-menu {
-			max-width: 30vw;
+			max-width: var(--account-menu-max-width, 30vw);
 		}
 
 		a {

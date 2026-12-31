@@ -3,7 +3,7 @@
 	import SolvedTagsCard from "./SolvedTagsCard.svelte";
 </script>
 
-<section class="solved main-section">
+<section id="solved-section" class="solved main-section">
 	<h2 class="glow-text">Solved problems</h2>
 	<div class="charts">
 		<SolvedRatingsCard compact />

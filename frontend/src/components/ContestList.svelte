@@ -44,7 +44,7 @@
 	});
 </script>
 
-<section class="contests main-section">
+<section id="contests-section" class="contests main-section">
 	<h2 class="glow-text">Contests</h2>
 	<div class="controls">
 		<div class="toggle depth-1" role="group" aria-label="Contest type">
