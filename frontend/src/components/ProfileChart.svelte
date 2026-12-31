@@ -1,5 +1,6 @@
 <script>
 	import { MediaQuery } from "svelte/reactivity";
+	import ContestPopup from "./ContestPopup.svelte";
 	import PerformancePopup from "./PerformancePopup.svelte";
 	import { chartColors } from "../state/chart-state.svelte.js";
 	import { isInScope, isPlotted, ratingsAt } from "../contest-timeline.js";
@@ -14,6 +15,7 @@
 
 	let chart = $state.raw();
 	let container = $state();
+	let contestPopup = $state.raw();
 	let performancePopup = $state.raw();
 
 	const plotted = $derived(contests.filter(isPlotted));
@@ -42,8 +44,11 @@
 			getPicked: () => pickedOnChart,
 		});
 		config.plugins.push({
-			id: "performancePopup",
-			afterDatasetsDraw: (chart) => performancePopup.place(chart),
+			id: "popups",
+			afterDatasetsDraw(chart) {
+				performancePopup.place(chart);
+				contestPopup?.place(chart);
+			},
 		});
 
 		const observer = new ResizeObserver(() => chart?.update("none"));
@@ -154,6 +159,7 @@
 	></canvas>
 </div>
 <PerformancePopup contest={pickedOnChart} {container} {getCardBounds} bind:this={performancePopup} />
+<ContestPopup contest={pickedOnChart} {container} {getCardBounds} bind:this={contestPopup} />
 
 <style>
 	.chart {
@@ -161,7 +167,6 @@
 		z-index: 1;
 		inset: 0;
 		min-width: 0;
-		animation: draw 1.4s 0.3s linear backwards;
 	}
 
 	canvas {
@@ -173,21 +178,5 @@
 	canvas:focus-visible {
 		outline: 2px solid var(--blue);
 		outline-offset: -2px;
-	}
-
-	@keyframes draw {
-		from {
-			clip-path: inset(0 100% 0 0);
-		}
-
-		to {
-			clip-path: inset(0);
-		}
-	}
-
-	@media (prefers-reduced-motion: reduce) {
-		.chart {
-			animation: none;
-		}
 	}
 </style>
