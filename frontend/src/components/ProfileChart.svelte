@@ -1,7 +1,6 @@
 <script>
 	import { MediaQuery } from "svelte/reactivity";
 	import ContestPopup from "./ContestPopup.svelte";
-	import PerformancePopup from "./PerformancePopup.svelte";
 	import { chartColors } from "../state/chart-state.svelte.js";
 	import { isInScope, isPlotted, ratingsAt } from "../contest-timeline.js";
 	import { formatDate } from "../format-date.js";
@@ -16,7 +15,6 @@
 	let chart = $state.raw();
 	let container = $state();
 	let contestPopup = $state.raw();
-	let performancePopup = $state.raw();
 
 	const plotted = $derived(contests.filter(isPlotted));
 	const chartStartTime = $derived(chartStart(plotted));
@@ -44,10 +42,9 @@
 			getPicked: () => pickedOnChart,
 		});
 		config.plugins.push({
-			id: "popups",
+			id: "contestPopup",
 			afterDatasetsDraw(chart) {
-				const performanceBounds = performancePopup.place(chart);
-				contestPopup?.place(chart, performanceBounds);
+				contestPopup?.place(chart);
 			},
 		});
 
@@ -158,7 +155,6 @@
 		{@attach mountChart}
 	></canvas>
 </div>
-<PerformancePopup contest={pickedOnChart} {container} {getCardBounds} bind:this={performancePopup} />
 <ContestPopup contest={pickedOnChart} {container} {getCardBounds} bind:this={contestPopup} />
 
 <style>

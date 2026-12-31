@@ -1,4 +1,5 @@
 <script>
+	import Rating from "./Rating.svelte";
 	import { popupPosition } from "../chart/popup-position.js";
 	import { formatDate } from "../format-date.js";
 
@@ -13,7 +14,7 @@
 		return contest.rank === undefined ? date : `${date}, rank ${contest.rank}`;
 	});
 
-	export function place({ scales: { x, y } }, performanceBounds) {
+	export function place({ scales: { x, y } }) {
 		if (!contest) return;
 
 		const ratingYs = [contest.rating, contest.virtualRating, contest.performance]
@@ -30,7 +31,6 @@
 			height: popup.offsetHeight,
 			chartWidth: container.clientWidth,
 			cards: getCardBounds(),
-			avoid: performanceBounds,
 		});
 		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 	}
@@ -43,6 +43,12 @@
 >
 	<b>{contest?.name}</b>
 	<span class="meta">{details}</span>
+	{#if contest?.performance !== undefined}
+		<div class:diamond={contest.isVirtual}>
+			<span class="key">Performance</span>
+			<Rating value={contest.performance} />
+		</div>
+	{/if}
 </div>
 
 <style>
@@ -71,5 +77,25 @@
 	.meta {
 		font-size: 0.85rem;
 		opacity: 0.65;
+	}
+
+	.key {
+		margin-right: 0.4em;
+		color: var(--green);
+	}
+
+	.key::before {
+		content: "";
+		display: inline-block;
+		width: 0.55em;
+		height: 0.55em;
+		margin-right: 0.5em;
+		border-radius: 50%;
+		background: var(--green);
+	}
+
+	.diamond .key::before {
+		border-radius: 0;
+		transform: rotate(45deg) scale(0.9);
 	}
 </style>
