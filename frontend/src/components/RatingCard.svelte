@@ -95,7 +95,7 @@
 	}
 
 	i.failed {
-		max-width: min-content;
+		white-space: nowrap;
 		font-family: inherit;
 		font-size: clamp(0.75rem, 3.4vw, 1.05rem);
 		font-weight: 400;

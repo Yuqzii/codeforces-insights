@@ -107,7 +107,7 @@
 
 <main>
 	<section class="overview">
-		{#if !hasChart}
+		{#if isChartLoading || !hasChart}
 			<div
 				class="chart-placeholder"
 				style:--header-height="{headerHeight}px"
@@ -132,7 +132,7 @@
 		{/if}
 		<header bind:offsetHeight={headerHeight}>
 			<div bind:this={cards}>
-				<ProfileCard {handle} contest={picked} />
+				<ProfileCard {handle} />
 				<div class="ratings" role="group" aria-label="Show contests">
 					<RatingCard
 						label="Rating"

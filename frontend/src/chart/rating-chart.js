@@ -6,6 +6,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const YEAR = 365 * DAY;
 const MIN_CUTOFFS = 2;
 const LABEL_GAP = 12;
+const ENTRANCE_DURATION = 2200;
 const DIMMED = "40"; // Alpha for the contests not in the selected scope.
 
 // The chart shows the year up to the latest contest, or the whole history if it is shorter.
@@ -66,9 +67,41 @@ export function ratingChartConfig({
 		performances,
 	];
 
+	let progress = 1;
+	let frame;
+
 	return {
 		type: "line",
-		plugins: [marks],
+		plugins: [{
+			id: "ratingEntrance",
+			afterInit(chart) {
+				if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+				progress = 0;
+				const start = performance.now();
+				function advance(now) {
+					const elapsed = (now - start) / ENTRANCE_DURATION;
+					progress = elapsed >= 1 ? 1 : 1 - (1 - elapsed) ** 3;
+					chart.draw();
+					frame = progress < 1 ? requestAnimationFrame(advance) : undefined;
+				}
+				frame = requestAnimationFrame(advance);
+			},
+			beforeDatasetsDraw({ ctx, chartArea, height }) {
+				if (progress === 1) return;
+
+				ctx.save();
+				ctx.beginPath();
+				ctx.rect(chartArea.left, 0, chartArea.width * progress, height);
+				ctx.clip();
+			},
+			afterDatasetsDraw({ ctx }) {
+				if (progress < 1) ctx.restore();
+			},
+			afterDestroy() {
+				if (frame !== undefined) cancelAnimationFrame(frame);
+			},
+		}, marks],
 		data: { datasets },
 		options: chartOptions({ times, low, layout, colors, onFitScale }),
 	};
