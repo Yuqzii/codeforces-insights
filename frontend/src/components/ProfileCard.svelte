@@ -1,10 +1,9 @@
 <script>
 	import Rating from "./Rating.svelte";
-	import { formatDate } from "../format-date.js";
 	import { percentileState } from "../state/profile.svelte.js";
 	import { user } from "../state/user.svelte.js";
 
-	const { handle, contest } = $props();
+	const { handle } = $props();
 
 	const percentile = $derived.by(() => {
 		if (percentileState.error) return "Unavailable";
@@ -20,13 +19,8 @@
 		{/if}
 	</div>
 	<h2 class="glow-text" title={handle}>{user.data?.handle ?? handle}</h2>
-	<p class:contest>
-		{#if contest}
-			<b>{contest.name}</b>
-			<span class="label">{formatDate(contest.time)}</span>
-		{:else if user.error}
-			<span class="red-text">Couldn't load user info</span>
-		{:else if user.data}
+	<p>
+		{#if user.data}
 			<span class="stat">
 				<span class="label">Peak</span>
 				<Rating value={user.data.maxRating} />
@@ -39,6 +33,8 @@
 				<span class="label">Country</span>
 				<span class="country-value">{user.data.country || "–"}</span>
 			</span>
+		{:else if user.error}
+			<span class="red-text">Couldn't load user info</span>
 		{:else}
 			<span class="label">Loading…</span>
 		{/if}
@@ -100,15 +96,6 @@
 		white-space: nowrap;
 	}
 
-	b {
-		display: block;
-		margin: 0;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
-		font-weight: 400;
-	}
-
 	@media (min-width: 700px) {
 		.avatar {
 			grid-row: 1 / 3;
@@ -118,15 +105,6 @@
 			grid-area: 2 / 2;
 			height: 1.6em;
 		}
-
-		.contest {
-			display: flex;
-			gap: 1em;
-		}
-
-		.contest .label {
-			flex: none;
-		}
 	}
 
 	@media (max-width: 699px) {
@@ -134,18 +112,7 @@
 			padding: 0.9rem 1rem;
 		}
 
-		.contest {
-			height: auto;
-			min-height: 3.2em;
-		}
-
-		.contest b {
-			overflow: visible;
-			overflow-wrap: anywhere;
-			white-space: normal;
-		}
-
-		p:not(.contest) {
+		p:has(.stat) {
 			display: grid;
 			grid-template-columns: auto auto minmax(0, 1fr);
 			column-gap: 1.25rem;

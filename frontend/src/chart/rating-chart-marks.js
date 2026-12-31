@@ -151,8 +151,10 @@ export function ratingMarksPlugin({
 }) {
 	return {
 		id: "ratingMarks",
-		beforeDraw: chart => drawRankGlow(chart, cutoffs),
-		beforeDatasetsDraw: chart => drawRankLines(chart, cutoffs, layout),
+		beforeDraw(chart) {
+			drawRankGlow(chart, cutoffs);
+			drawRankLines(chart, cutoffs, layout);
+		},
 		afterDatasetsDraw: chart => {
 			const { ctx, scales: { x, y } } = chart;
 			if (branch) {
