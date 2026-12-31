@@ -56,11 +56,11 @@ func TestRunContestsSelection(t *testing.T) {
 					staleCalls++
 					return []int{2}, nil
 				},
-				upsert: func(c *codeforces.Contest) (int, error) {
-					return c.ID, nil
-				},
 			}
-			f := New(provider, repo, nil, nil, nil)
+			tx := fakeTxManager(func(context.Context, func(db.Querier) error) error {
+				return nil
+			})
+			f := New(provider, repo, nil, nil, tx)
 			result, err := f.RunContests(t.Context(), ContestRunOptions{
 				MaxContestAge: time.Hour, MaxContestUpdates: tt.limit, ContestID: tt.specificID,
 			})
@@ -132,11 +132,14 @@ func TestRunContestsRetryAndAccounting(t *testing.T) {
 		},
 		upsertTx: func(gotQ db.Querier, c *codeforces.Contest) (int, error) {
 			require.Same(t, q, gotQ)
+			upserts = append(upserts, c.ID)
 			return c.ID, nil
 		},
-		insert: func(gotQ db.Querier, _ []codeforces.Contestant, id int) error {
+		insert: func(gotQ db.Querier, rows []codeforces.Contestant, id int) error {
 			require.Same(t, q, gotQ)
-			resultInserts = append(resultInserts, id)
+			if len(rows) > 0 {
+				resultInserts = append(resultInserts, id)
+			}
 			return nil
 		},
 		upsertProblems: func(gotQ db.Querier, _ []codeforces.Problem, _ int) error {
@@ -155,7 +158,7 @@ func TestRunContestsRetryAndAccounting(t *testing.T) {
 	require.NoError(t, err)
 	require.Empty(t, attempts)
 	require.Equal(t, []int{1, 2, 6}, ratingCalls)
-	require.Equal(t, []int{1, 4}, upserts)
+	require.Equal(t, []int{1, 2, 4, 6}, upserts)
 	require.Equal(t, []int{2, 6}, resultInserts)
 	require.Equal(t, ContestRunResult{Total: 6, Failed: 2}, result)
 }

@@ -9,6 +9,54 @@ import (
 	"github.com/yuqzii/codeforces-insights/internal/codeforces"
 )
 
+// ContestDetails is used to show a contest and which of its problems a user has solved.
+type ContestDetails struct {
+	ID       int                     `json:"id" db:"contest_id"`
+	Name     string                  `json:"name" db:"name"`
+	Problems []ContestDetailsProblem `json:"problems" db:"problems"`
+	// Contests held at the same time, such as the other division. These often share problems.
+	Parallel []int `json:"parallel" db:"parallel"`
+}
+
+type ContestDetailsProblem struct {
+	Index string `json:"index"`
+	Name  string `json:"name,omitempty"` // Empty if unknown.
+}
+
+// @param ids External Codeforces IDs of the contests.
+func (db *db) GetContestDetails(ctx context.Context, ids []int) ([]ContestDetails, error) {
+	rows, err := db.q.Query(ctx, `
+		SELECT
+			c.contest_id,
+			c.name,
+			COALESCE((
+				SELECT JSON_AGG(
+					JSON_BUILD_OBJECT('index', RTRIM(cp.index), 'name', cp.name) ORDER BY cp.index
+				)
+				FROM contest_problems cp WHERE cp.contest_id = c.id
+			), '[]') AS problems,
+			ARRAY_REMOVE(
+				ARRAY_AGG(other.contest_id ORDER BY other.contest_id), NULL
+			) AS parallel
+		FROM contests c
+		LEFT JOIN contests other ON other.start_time = c.start_time AND other.id <> c.id
+		WHERE c.contest_id = ANY($1)
+		GROUP BY c.id
+		ORDER BY c.contest_id`,
+		ids,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("querying contest details: %w", err)
+	}
+
+	contests, err := pgx.CollectRows(rows, pgx.RowToStructByName[ContestDetails])
+	if err != nil {
+		return nil, fmt.Errorf("collecting rows: %w", err)
+	}
+
+	return contests, nil
+}
+
 func (db *db) ContestExists(ctx context.Context, id int) (exists bool, err error) {
 	err = db.q.QueryRow(ctx,
 		`SELECT EXISTS(SELECT 1 FROM contests WHERE contest_id=$1)`, id,

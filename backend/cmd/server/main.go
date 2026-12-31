@@ -73,7 +73,7 @@ func main() {
 
 	log.Println("Setting up API handler")
 
-	h := handlers.New(perf, percentile, rec, tracker)
+	h := handlers.New(perf, percentile, rec, tracker, db)
 	authHandler := handlers.NewAuth(auth.New(authCfg, db), frontendURL)
 
 	log.Println("Setting up server")
@@ -82,6 +82,7 @@ func main() {
 	mux.HandleFunc("GET /percentile/{rating}", h.HandlePercentile)
 	mux.HandleFunc("POST /recommend", h.HandleRecommend)
 	mux.HandleFunc("GET /virtual", authHandler.RequireUser(h.HandleVirtual))
+	mux.HandleFunc("POST /contests", h.HandleContests)
 	authHandler.Register(mux)
 
 	handler := handlers.WithCORS(mux)

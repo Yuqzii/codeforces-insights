@@ -1,14 +1,13 @@
 <script>
 	import Dropdown from "./Dropdown.svelte";
 	import { LOGIN_URL } from "../api.js";
-	import { session, login, logOut } from "../auth.svelte.js";
-
-	const { onProfile } = $props();
+	import { session, login, logOut } from "../state/auth.svelte.js";
+	import { PROFILE_PATH, navigate } from "../state/route.svelte.js";
 
 	let logoutFailed = $state(false);
 
 	const items = $derived([
-		{ label: "My profile", onSelect: () => onProfile(session.data.handle) },
+		{ label: "My profile", onSelect: () => navigate(PROFILE_PATH) },
 		{
 			label: logoutFailed ? "Couldn't log out, retry" : "Log out",
 			failed: logoutFailed,
@@ -35,7 +34,7 @@
 {:else if session.loading === false && !session.error}
 	<a
 		href={LOGIN_URL}
-		class="depth-1 depth1-interactive"
+		class="login depth-1 depth1-interactive"
 		class:failed={login.failed}
 	>
 		{#if login.failed}
@@ -70,6 +69,8 @@
 		}
 
 		a {
+			display: grid;
+			place-items: center;
 			padding: 0.6em 0.8em;
 		}
 

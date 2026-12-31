@@ -13,7 +13,7 @@
 <style>
 	.problem-container {
 		display: grid;
-		grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr));
 		gap: 1rem;
 		/* Stops the browser from scrolling to follow cards that move when the list changes. */
 		overflow-anchor: none;

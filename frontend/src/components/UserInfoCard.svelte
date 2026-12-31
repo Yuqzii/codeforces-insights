@@ -1,16 +1,16 @@
 <script>
 	import { getPercentile } from "../api.js";
-	import { getRatingColor } from "../chart-state.svelte.js";
-	import { user } from "../user.svelte.js";
+	import { getRatingColor } from "../state/chart-state.svelte.js";
+	import { user } from "../state/user.svelte.js";
 	import { observeAndAnimate } from "../entrance-anim.js";
 	import Error from "./Error.svelte";
 
-	const profileURL = "https://codeforces.com/profile/";
+	const PROFILE_URL = "https://codeforces.com/profile/";
 </script>
 
 <div
 	class="card depth-2 user-info"
-	style="grid-area: user-info"
+	style:grid-area="user-info"
 	{@attach observeAndAnimate}
 >
 	<header class="analytics-header">
@@ -22,7 +22,7 @@
 		<div class="analytics-content">
 			{#if user.data}
 				<div class="user-stats">
-					<a href={profileURL + user.data.handle} class="username">
+					<a href={PROFILE_URL + user.data.handle} class="username">
 						{user.data.handle}
 					</a>
 					<ul>
@@ -65,7 +65,7 @@
 					</ul>
 				</div>
 				<div class="depth-1 user-title-photo">
-					<img src={user.data.titlePhoto} alt="User Title Photo" />
+					<img src={user.data.titlePhoto} alt="{user.data.handle}'s avatar" />
 				</div>
 			{/if}
 			{#if user.loading}<div class="loader"></div>{/if}

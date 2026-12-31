@@ -1,4 +1,4 @@
-import { getRecommendedProblems } from "./api.js";
+import { getRecommendedProblems } from "../api.js";
 import { RequestState } from "./request-state.svelte.js";
 
 export const MIN_RATING = 800;
@@ -45,6 +45,12 @@ export function startProblems() {
 	problemState.start();
 }
 
+export function resetProblems() {
+	controller.abort();
+	solvedSubs = undefined;
+	problemState.reset();
+}
+
 export function recommendProblems(solved) {
 	solvedSubs = solved;
 	refreshProblems();
@@ -79,8 +85,7 @@ function mergeProblems(oldProblems, newRecs) {
 
 // Recommends problems for the current user again, using the current rating range.
 export function refreshProblems() {
-	if (solvedSubs === undefined)
-		return;
+	if (solvedSubs === undefined) return;
 
 	controller.abort();
 	controller = new AbortController();

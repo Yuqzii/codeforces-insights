@@ -1,6 +1,7 @@
 <script>
 	import { toggleNavInput } from "../search.js";
-	import { search } from "../search-state.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
+	import Logo from "./Logo.svelte";
 
 	const { onSearch } = $props();
 
@@ -30,7 +31,8 @@
 <section id="hero-section">
 	<header class="hero">
 		<h1 class="glow-text fade-in" style="animation-delay: 0.25s;">
-			Codeforces<br />Insights
+			<span>Codeforces</span>
+			<span class="second-line">Insights<span class="logo"><Logo /></span></span>
 		</h1>
 		<p class="fade-in" style="animation-delay: 0.5s;">
 			<span class="blue-text">Track</span> your rating progress,
@@ -117,6 +119,31 @@
 		font-size: 6em;
 		margin: 0;
 		text-align: left;
+		width: fit-content;
+	}
+
+	.hero h1 > span {
+		display: block;
+	}
+
+	/* The logo fills the space up to the end of "Codeforces". */
+	.hero h1 > .second-line {
+		display: flex;
+		align-items: center;
+	}
+
+	.logo {
+		flex: 1;
+		min-width: 0;
+		padding-left: 0.1em;
+	}
+
+	/* A zero width keeps the logo from widening the heading. */
+	.logo :global(svg) {
+		width: 0;
+		min-width: 100%;
+		height: auto;
+		filter: drop-shadow(0 0 0.1em var(--glow));
 	}
 
 	.hero p {
@@ -276,7 +303,7 @@
 		}
 
 		.hero h1 {
-			font-size: 5em;
+			font-size: min(5em, 18vw);
 			text-align: center;
 		}
 
@@ -291,8 +318,19 @@
 			margin: 2em 0 1.5em 0;
 		}
 
+		.user-form-container {
+			max-width: 100%;
+		}
+
 		.user-form {
 			font-size: 1.5em;
+			max-width: 100%;
+		}
+
+		.user-form input {
+			min-width: 0;
+			max-width: 100%;
+			box-sizing: border-box;
 		}
 
 		.user-form button {

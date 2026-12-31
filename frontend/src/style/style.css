@@ -108,6 +108,24 @@ main {
 	animation-duration: 500ms;
 }
 
+.analytics-header {
+	display: flex;
+	justify-content: space-between;
+}
+
+.analytics-header h3 {
+	margin: 0;
+	font-size: 1.5rem;
+}
+
+.analytics-content {
+	position: relative;
+	display: flex;
+	min-height: 0;
+	flex: 1;
+	flex-direction: column;
+}
+
 @media (max-width: 1200px) {
 	:root {
 		--content-width: 90%;

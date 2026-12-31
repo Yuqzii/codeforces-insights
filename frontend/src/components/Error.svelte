@@ -1,10 +1,10 @@
 <script>
-	const { error, title = "Error" } = $props();
+	const { error, title = "Error", message } = $props();
 </script>
 
 <div>
 	<h4>{title}</h4>
-	<p>{error}</p>
+	<p>{message ?? error}</p>
 </div>
 
 <style>
@@ -23,5 +23,6 @@
 
 	p {
 		margin: 0;
+		color: var(--fg);
 	}
 </style>

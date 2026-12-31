@@ -2,63 +2,107 @@ import { getPerformance, getRatingHistory, getSubmissions, getUserInfo } from ".
 import {
 	problemState,
 	recommendProblems,
+	resetProblems,
 	setRatingRangeForUser,
 	startProblems,
-} from "./recommendation.svelte.js";
+} from "./state/recommendation.svelte.js";
 import {
 	performanceState,
 	ratingState,
 	solvedStats,
+	submissionState,
 	toPerformanceRequest,
-} from "./chart-state.svelte.js";
-import { user } from "./user.svelte.js";
+} from "./state/chart-state.svelte.js";
+import { user } from "./state/user.svelte.js";
 
-export async function updateAnalytics(handle, signal) {
+let controller = new AbortController();
+
+export function resetAnalytics() {
+	controller.abort();
+	for (const state of [user, submissionState, solvedStats, ratingState, performanceState])
+		state.reset();
+	resetProblems();
+}
+
+// Loads everything about the user. Returns the requests that other data depends on,
+// and the signal aborting them all.
+export function updateAnalytics(handle) {
+	controller.abort();
+	controller = new AbortController();
+	const { signal } = controller;
+
 	user.start();
+	submissionState.start();
 	solvedStats.start();
 	ratingState.start();
 	performanceState.reset();
 	startProblems();
 
-	const userInfoTask = getUserInfo(handle, signal).then(info => {
+	const userInfoTask = loadUserInfo(handle, signal);
+	const submissionTask = loadSubmissions(handle, signal);
+	const ratingTask = getRatingHistory(handle, signal);
+	loadRatingsAndPerformance(handle, ratingTask, signal);
+	recommendWhenLoaded(userInfoTask, submissionTask);
+
+	return { signal, userInfoTask, submissionTask, ratingTask };
+}
+
+async function loadUserInfo(handle, signal) {
+	try {
+		const info = await getUserInfo(handle, signal);
 		user.succeed(info);
 		setRatingRangeForUser(info.rating);
-	}).catch(err => {
-		if (err.name === "AbortError") throw err;
-		user.fail(err);
+		return info;
+	} catch (err) {
+		if (err.name !== "AbortError") user.fail(err);
 		throw err;
-	});
+	}
+}
 
-	const submissionTask = getSubmissions(handle, signal).then(submissions => {
+// Returns the solved submissions.
+async function loadSubmissions(handle, signal) {
+	try {
+		const submissions = await getSubmissions(handle, signal);
+		submissionState.succeed(submissions);
 		solvedStats.succeed(submissions);
 		return solvedStats.data;
-	}).catch(err => {
-		if (err.name === "AbortError") throw err;
-		solvedStats.fail(err);
+	} catch (err) {
+		if (err.name !== "AbortError") {
+			submissionState.fail(err);
+			solvedStats.fail(err);
+		}
 		throw err;
-	});
+	}
+}
 
-	getRatingHistory(handle, signal).then(ratings => {
+async function loadRatingsAndPerformance(handle, ratingTask, signal) {
+	let ratings;
+	try {
+		ratings = await ratingTask;
 		ratingState.succeed(ratings);
-		performanceState.start();
+	} catch (err) {
+		if (err.name !== "AbortError") ratingState.fail(err);
+		return;
+	}
 
-		return getPerformance(handle, toPerformanceRequest(ratings), signal).then(perf => {
-			performanceState.succeed(perf);
-		}).catch(err => {
-			if (err.name === "AbortError") return;
-			performanceState.fail(err);
-		});
-	}).catch(err => {
-		if (err.name === "AbortError") return;
-		ratingState.fail(err);
-	});
+	// The performance is calculated from the ratings.
+	performanceState.start();
+	try {
+		const performance = await getPerformance(handle, toPerformanceRequest(ratings), signal);
+		performanceState.succeed(performance);
+	} catch (err) {
+		if (err.name !== "AbortError") performanceState.fail(err);
+	}
+}
 
-	// Recommend problems after we have user's rating and submissions.
-	Promise.all([userInfoTask, submissionTask]).then(([, solved]) => {
+// The recommendations depend on both the user's rating and submissions.
+async function recommendWhenLoaded(userInfoTask, submissionTask) {
+	try {
+		const [, solved] = await Promise.all([userInfoTask, submissionTask]);
 		recommendProblems(solved);
-	}).catch(err => {
+	} catch (err) {
 		if (err.name === "AbortError") return;
 		problemState.reset(); // Never show the previous user's problems again.
 		problemState.fail(err);
-	});
+	}
 }

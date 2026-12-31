@@ -2,25 +2,17 @@ import { RequestState } from "./request-state.svelte.js";
 
 export const ANIM_DURATION = 750; // Time in ms.
 
+// Keeps one accepted submission for each problem, in chronological order.
 function filterSolved(submissions) {
-	const solved = [];
-	submissions.forEach(sub => {
-		if (sub.verdict === "OK") {
-			sub.problemId = sub.contestId + sub.problem.index;
-			solved.push(sub);
-		}
-	});
+	const solvedByProblem = {};
+	for (const sub of submissions) {
+		if (sub.verdict !== "OK") continue;
+		const problemId = `${sub.contestId}${sub.problem.index}`;
+		solvedByProblem[problemId] ??= sub; // Keeps the first one found.
+	}
 
-	solved.sort((a, b) => a.problemId.localeCompare(b.problemId));
-	const uniqueSolved = [];
-	solved.forEach(sub => {
-		if (uniqueSolved.length === 0 || sub.problemId !== uniqueSolved.at(-1).problemId) {
-			uniqueSolved.push(sub);
-		}
-	});
-
-	uniqueSolved.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
-	return uniqueSolved;
+	return Object.values(solvedByProblem)
+		.sort((a, b) => a.creationTimeSeconds - b.creationTimeSeconds);
 }
 
 function sortPerformance(performance) {
@@ -36,6 +28,7 @@ export function toPerformanceRequest(ratings) {
 	}));
 }
 
+export const submissionState = new RequestState();
 export const solvedStats = new RequestState(filterSolved);
 export const ratingState = new RequestState();
 export const performanceState = new RequestState(sortPerformance);
@@ -69,6 +62,7 @@ export function getColors() {
 	chartColors.current = {
 		fg: style.getPropertyValue("--fg"),
 		border: style.getPropertyValue("--border"),
+		bgDark: style.getPropertyValue("--bg-dark"),
 		bg2: style.getPropertyValue("--bg2"),
 		red: style.getPropertyValue("--red"),
 		orange: style.getPropertyValue("--orange"),

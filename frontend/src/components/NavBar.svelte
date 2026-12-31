@@ -1,8 +1,10 @@
 <script>
 	import Dropdown from "./Dropdown.svelte";
 	import LoginMenu from "./LoginMenu.svelte";
-	import { getColors } from "../chart-state.svelte.js";
-	import { search } from "../search-state.svelte.js";
+	import Logo from "./Logo.svelte";
+	import { getColors } from "../state/chart-state.svelte.js";
+	import { HOME_PATH, navigate, route } from "../state/route.svelte.js";
+	import { search } from "../state/search-state.svelte.js";
 
 	const DEFAULT_THEME = "theme-catppuccin";
 	const THEMES = [
@@ -11,7 +13,11 @@
 		{ value: "theme-high-contrast", label: "High Contrast" },
 	];
 
-	const { onSearch, onProfile } = $props();
+	// Scroll distance in px before the background is shown. It must be there before
+	// the profile cards reach the buttons.
+	const SCROLL_THRESHOLD = 13;
+
+	const { onSearch } = $props();
 
 	let scrollY = $state(0);
 	let theme = $state(loadTheme());
@@ -35,6 +41,15 @@
 		return DEFAULT_THEME;
 	}
 
+	function goHome(e) {
+		// Let the browser open new tabs and windows.
+		if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+
+		if (route.path === HOME_PATH) window.scrollTo({ top: 0, behavior: "smooth" });
+		else navigate(HOME_PATH);
+	}
+
 	$effect(() => {
 		const root = document.documentElement;
 		for (const t of THEMES) root.classList.remove(t.value);
@@ -50,22 +65,33 @@
 
 <svelte:window bind:scrollY />
 
-<div class="nav-bar" class:scrolled={scrollY > 50}>
+<div class="nav-bar" class:scrolled={scrollY > SCROLL_THRESHOLD}>
 	<div>
+		<div class="nav-left">
+			<a
+				href={HOME_PATH}
+				class="home depth-1 depth1-interactive"
+				class:hidden={search.navInputHidden}
+				aria-label="Main page"
+				title="Main page"
+				onclick={goHome}
+			>
+				<Logo />
+			</a>
+			<input
+				type="text"
+				class="handle-input-nav depth-1 depth1-interactive"
+				class:hidden={search.navInputHidden}
+				placeholder="Enter Username"
+				aria-label="Codeforces username input"
+				bind:value={search.handle}
+				onchange={() => onSearch(search.handle)}
+			/>
+		</div>
 		<nav class:unrevealed={!search.revealed}>
-			<a href="#hero-section">Home</a>
 			<a href="#analytics-section">Analytics</a>
 			<a href="#practice-section">Practice</a>
 		</nav>
-		<input
-			type="text"
-			class="handle-input-nav depth-1 depth1-interactive"
-			class:hidden={search.navInputHidden}
-			placeholder="Enter Username"
-			aria-label="Codeforces username input"
-			bind:value={search.handle}
-			onchange={() => onSearch(search.handle)}
-		/>
 		<div class="nav-right">
 			<div class="theme-select">
 				<span>Theme:</span>
@@ -75,7 +101,7 @@
 					items={themeItems}
 				/>
 			</div>
-			<LoginMenu {onProfile} />
+			<LoginMenu />
 		</div>
 	</div>
 </div>
@@ -89,11 +115,12 @@
 		align-items: flex-end;
 		z-index: 5;
 
-		width: 100vw;
+		width: 100%;
 		height: var(--nav-height);
 		padding-bottom: 0.5em;
 		box-sizing: border-box;
 		font-size: var(--nav-font-size);
+		transition-property: height;
 
 		background-color: color-mix(
 			in srgb,
@@ -115,6 +142,7 @@
 		display: flex;
 		flex-direction: row;
 		justify-content: space-between;
+		gap: 0.75em;
 		width: var(--content-width);
 		margin: 0 auto;
 		position: relative;
@@ -172,17 +200,35 @@
 		transform: translateX(-50%) scaleX(1);
 	}
 
-	.handle-input-nav {
-		position: absolute;
-		right: 50%;
-		bottom: 50%;
-		translate: 50% 50%;
-		padding: 0.6em 1.2em;
-		width: clamp(5em, 15vw, 15em);
+	.nav-left {
+		display: flex;
+		flex-direction: row;
+		align-items: center;
+		gap: 0.75em;
+		min-width: 0;
 	}
 
+	.home {
+		flex-shrink: 0;
+		padding: 0.5em;
+		border-radius: 0.5em;
+		color: var(--fg);
+	}
+
+	.handle-input-nav {
+		padding: 0.6em 1.2em;
+		width: clamp(calc(14ch + 2.4em + 2px), 18vw, 15em);
+		min-width: 0;
+		box-sizing: border-box;
+	}
+
+	.home.hidden,
 	.handle-input-nav.hidden {
-		translate: 50% -6em;
+		translate: 0 -6em;
+	}
+
+	.home.hidden {
+		visibility: hidden;
 	}
 
 	.nav-right {
@@ -207,26 +253,6 @@
 		}
 	}
 
-	/* Not enough room to center the input without overlapping the sides. */
-	@media (max-width: 1000px) {
-		.nav-bar > div {
-			gap: 0.75em;
-		}
-
-		.handle-input-nav {
-			position: static;
-			translate: none;
-			flex: 1;
-			min-width: 0;
-			max-width: 15em;
-			margin: 0 auto;
-		}
-
-		.handle-input-nav.hidden {
-			translate: 0 -6em;
-		}
-	}
-
 	@media (max-width: 750px) {
 		.theme-select {
 			display: none;
@@ -234,11 +260,12 @@
 	}
 
 	@media (max-width: 600px) {
+		.nav-bar {
+			--nav-height: 60px;
+		}
+
 		.nav-bar.scrolled,
 		.nav-bar.scrolled:hover {
-			--transparency: 100%;
-			backdrop-filter: none;
-			outline: none;
 			height: var(--nav-height);
 		}
 
@@ -246,7 +273,29 @@
 			display: none;
 		}
 
+		.nav-left {
+			flex: 1;
+		}
+
+		.home {
+			position: relative;
+			display: grid;
+			place-items: center;
+			align-self: stretch;
+			min-width: 44px;
+			padding: 0;
+			font-size: 1.2rem;
+		}
+
+		/* The bar is too low for a button that is easy to tap. */
+		.home::after {
+			content: "";
+			position: absolute;
+			inset: -4px 0;
+		}
+
 		.handle-input-nav {
+			flex: 1;
 			max-width: 60vw;
 			font-size: 1.2rem;
 		}

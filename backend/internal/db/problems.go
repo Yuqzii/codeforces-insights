@@ -202,11 +202,13 @@ func (db *db) UpsertContestProblemsTx(ctx context.Context, q Querier,
 	batch := &pgx.Batch{}
 	for _, p := range probs {
 		batch.Queue(`
-			INSERT INTO contest_problems (contest_id, index, points)
-			VALUES ($1, $2, NULLIF($3::real, 0))
+			INSERT INTO contest_problems (contest_id, index, name, points)
+			VALUES ($1, $2, $3, NULLIF($4::real, 0))
 			ON CONFLICT (contest_id, index)
-			DO UPDATE SET points = EXCLUDED.points`,
-			internalContestID, p.Index, p.Points)
+			DO UPDATE SET
+				name = EXCLUDED.name,
+				points = EXCLUDED.points`,
+			internalContestID, p.Index, p.Name, p.Points)
 	}
 
 	if err := q.SendBatch(ctx, batch).Close(); err != nil {

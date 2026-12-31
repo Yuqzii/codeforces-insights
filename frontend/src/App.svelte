@@ -1,40 +1,33 @@
 <script>
-	import { tick, onMount } from "svelte";
-	import { loadSession, readLoginResult } from "./auth.svelte.js";
-	import { search } from "./search-state.svelte.js";
-	import { searchFromURL, searchUser } from "./search.js";
-	import AnalyticsSection from "./components/AnalyticsSection.svelte";
-	import PracticeSection from "./components/PracticeSection.svelte";
-	import NavBar from "./components/NavBar.svelte";
-	import Hero from "./components/Hero.svelte";
-	import Footer from "./components/Footer.svelte";
+	import { onMount } from "svelte";
+	import { loadSession, readLoginResult } from "./state/auth.svelte.js";
+	import { HOME_PATH, PROFILE_PATH, navigate, route, syncRoute } from "./state/route.svelte.js";
+	import HomePage from "./components/HomePage.svelte";
+	import ProfilePage from "./components/ProfilePage.svelte";
 
-	let main;
+	const isProfile = $derived(route.path === PROFILE_PATH);
 
-	async function reveal(scrollToMain = true) {
-		search.revealed = true;
-		await tick(); // Wait until <main> is on page.
-		if (scrollToMain) main.scrollIntoView({ behavior: "smooth" });
+	function openStats(input) {
+		const handle = input.trim();
+		if (handle) navigate(`${HOME_PATH}?${new URLSearchParams({ handle })}`);
+	}
+
+	// The user might have logged out or switched account in another tab.
+	function checkSession() {
+		if (isProfile && document.visibilityState === "visible") loadSession();
 	}
 
 	onMount(() => {
 		readLoginResult();
 		loadSession();
-		const isReload = performance.getEntriesByType("navigation")[0].type === "reload";
-		searchFromURL(() => reveal(!isReload));
 	});
 </script>
 
-<NavBar
-	onSearch={(handle) => searchUser(handle)}
-	onProfile={(handle) => searchUser(handle, reveal)}
-/>
-<Hero onSearch={(handle) => searchUser(handle, reveal)} />
+<svelte:window onpopstate={syncRoute} />
+<svelte:document onvisibilitychange={checkSession} />
 
-{#if search.revealed}
-	<main bind:this={main}>
-		<AnalyticsSection />
-		<PracticeSection />
-	</main>
-	<Footer />
+{#if isProfile}
+	<ProfilePage onSearch={openStats} />
+{:else}
+	<HomePage />
 {/if}

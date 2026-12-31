@@ -1,86 +1,119 @@
 <script>
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
-	import { observeAndAnimate } from "../entrance-anim";
+	import { observeAndAnimate } from "../entrance-anim.js";
 	import {
-		solvedStats,
-		chartColors,
-		ratingRanges,
 		ANIM_DURATION,
-		ratingState,
+		chartColors,
 		performanceState,
-	} from "../chart-state.svelte";
+		ratingRanges,
+		ratingState,
+		solvedStats,
+	} from "../state/chart-state.svelte.js";
 
-	const states = [
+	const DATA_SOURCES = [
 		{ title: "Couldn't load ratings", state: ratingState },
 		{ title: "Couldn't load performance", state: performanceState },
 		{ title: "Couldn't load solved problems", state: solvedStats },
 	];
-	const failed = $derived(states.filter(({ state }) => state.error));
 
-	function ready(state) {
-		if (state.loading || state.error) return [];
-		return state.data ?? [];
-	}
+	const RANK_BAR_WIDTH = 5;
 
-	const ratingData = $derived({
-		ratings: ready(ratingState).map((r) => r.newRating),
-		labels: ready(ratingState).map((r) => r.ratingUpdateTimeSeconds * 1000),
-	});
-	const performanceData = $derived({
-		performance: ready(performanceState).map((p) => p.rating),
-	});
-	const solvedData = $derived(
-		ready(solvedStats)
+	// Draws the color of each rank along the sides of the chart.
+	const rankBarsPlugin = {
+		id: "rankBars",
+		afterDraw: ({ ctx, chartArea: { top, bottom, left, right }, scales: { y } }) => {
+			const leftBarX = left - RANK_BAR_WIDTH / 2;
+			const rightBarX = right + RANK_BAR_WIDTH / 2;
+
+			ctx.save();
+			ctx.beginPath();
+			ctx.rect(
+				left - RANK_BAR_WIDTH,
+				top,
+				right - left + 2 * RANK_BAR_WIDTH,
+				bottom - top,
+			);
+			ctx.clip();
+
+			ctx.lineWidth = RANK_BAR_WIDTH;
+			ratingRanges.forEach(({ min, max, color }) => {
+				const minY = y.getPixelForValue(min);
+				const maxY = y.getPixelForValue(max);
+
+				ctx.beginPath();
+				ctx.strokeStyle = color;
+				ctx.moveTo(leftBarX, minY);
+				ctx.lineTo(leftBarX, maxY);
+				ctx.moveTo(rightBarX, minY);
+				ctx.lineTo(rightBarX, maxY);
+				ctx.stroke();
+			});
+			ctx.restore();
+		},
+	};
+
+	const failed = $derived(DATA_SOURCES.filter(({ state }) => state.error));
+	const ratings = $derived(loadedData(ratingState));
+	const performance = $derived(loadedData(performanceState));
+	const solvedPoints = $derived(
+		loadedData(solvedStats)
 			.filter((sub) => sub.problem.rating !== undefined)
 			.map((sub) => ({
 				x: sub.creationTimeSeconds * 1000,
 				y: sub.problem.rating,
 			})),
 	);
+	const contestTimes = $derived(
+		ratings.map((rating) => rating.ratingUpdateTimeSeconds * 1000),
+	);
+	const timeRange = $derived(getTimeRange(contestTimes, solvedPoints));
+	const config = $derived(timeRange && createConfig(timeRange));
 
-	const config = $derived.by(() => {
-		let xAxisMin, xAxisMax;
-		if (ratingData.labels.length == 0) {
-			if (solvedData.length == 0) return;
-			xAxisMin = solvedData[0].x;
-			xAxisMax = solvedData[solvedData.length - 1].x;
-		} else {
-			xAxisMin = ratingData.labels[0];
-			xAxisMax = ratingData.labels[ratingData.labels.length - 1];
-			if (solvedData.length > 0)
-				xAxisMax = Math.max(
-					xAxisMax,
-					solvedData[solvedData.length - 1].x,
-				);
-		}
+	function loadedData(state) {
+		if (state.loading || state.error) return [];
+		return state.data ?? [];
+	}
 
-		const xAxisPad = (xAxisMax - xAxisMin) * 0.01;
+	// Returns undefined if there is nothing to show.
+	function getTimeRange(contestTimes, solvedPoints) {
+		const firstTime = contestTimes[0] ?? solvedPoints[0]?.x;
+		if (firstTime === undefined) return undefined;
+
+		const lastTimes = [contestTimes.at(-1), solvedPoints.at(-1)?.x]
+			.filter((time) => time !== undefined);
+		const lastTime = Math.max(...lastTimes);
+		const padding = (lastTime - firstTime) * 0.01;
+		return { min: firstTime - padding, max: lastTime + padding };
+	}
+
+	function createConfig({ min, max }) {
+		const { orange, green, blue } = chartColors.current;
 		return {
 			type: "line",
 			data: {
-				labels: ratingData.labels,
+				labels: contestTimes,
 				datasets: [
 					{
 						label: "Rating",
-						data: ratingData.ratings,
+						data: ratings.map((rating) => rating.newRating),
 						tension: 0.25,
-						borderColor: chartColors.current.orange,
-						backgroundColor: chartColors.current.orange,
+						borderColor: orange,
+						backgroundColor: orange,
 					},
 					{
 						label: "Performance",
-						data: performanceData.performance,
+						data: performance.map((p) => p.rating),
 						tension: 0.25,
-						borderColor: chartColors.current.green,
-						backgroundColor: chartColors.current.green,
+						borderColor: green,
+						backgroundColor: green,
 					},
 					{
 						label: "Solved Problems",
 						type: "scatter",
-						data: solvedData,
-						borderColor: chartColors.current.blue,
-						backgroundColor: chartColors.current.blue,
+						data: solvedPoints,
+						borderColor: blue,
+						backgroundColor: blue,
 						pointRadius: 2.5,
 					},
 				],
@@ -92,8 +125,8 @@
 						time: {
 							unit: "month",
 						},
-						min: xAxisMin - xAxisPad,
-						max: xAxisMax + xAxisPad,
+						min,
+						max,
 					},
 				},
 				layout: {
@@ -107,55 +140,14 @@
 				maintainAspectRatio: false,
 				responsive: true,
 			},
-			plugins: [
-				{
-					id: "rankVisualPlugin",
-					afterDraw: (chart) => {
-						const {
-							ctx,
-							chartArea: { top, bottom, left, right },
-							scales: { y },
-						} = chart;
-						const lineWidth = 5;
-
-						ctx.save();
-						ctx.beginPath();
-						ctx.rect(
-							left - lineWidth,
-							top,
-							right - left + 2 * lineWidth,
-							bottom - top,
-						);
-						ctx.clip();
-
-						ratingRanges.forEach((range) => {
-							const yMin = y.getPixelForValue(range.min);
-							const yMax = y.getPixelForValue(range.max);
-
-							ctx.save();
-							ctx.beginPath();
-							ctx.strokeStyle = range.color;
-							ctx.lineWidth = lineWidth;
-							ctx.moveTo(left - lineWidth / 2, yMin);
-							ctx.lineTo(left - lineWidth / 2, yMax);
-							ctx.moveTo(right + lineWidth / 2, yMin);
-							ctx.lineTo(right + lineWidth / 2, yMax);
-							ctx.stroke();
-
-							ctx.restore();
-						});
-
-						ctx.restore();
-					},
-				},
-			],
+			plugins: [rankBarsPlugin],
 		};
-	});
+	}
 </script>
 
 <div
 	class="card depth-2"
-	style="grid-area: rating-history"
+	style:grid-area="rating-history"
 	{@attach observeAndAnimate}
 >
 	<header class="analytics-header">

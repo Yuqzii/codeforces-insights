@@ -1,5 +1,6 @@
 <script>
-	import { chartColors } from "../chart-state.svelte.js";
+	import { chartColors } from "../state/chart-state.svelte.js";
+	import { loadChart } from "../chart/load-chart.js";
 
 	const { config, label, square = false } = $props();
 
@@ -11,21 +12,9 @@
 		let chart;
 		let cancelled = false;
 
-		// Loaded lazily so the page doesn't wait for Chart.js, which is large.
-		(async () => {
-			const { default: Chart } = await import("chart.js/auto");
-			await import("chartjs-adapter-date-fns");
-			if (cancelled) return;
-
-			Chart.defaults.color = colors.fg;
-			Chart.defaults.borderColor = colors.border;
-			Chart.defaults.plugins.tooltip.backgroundColor = colors.bg2;
-			Chart.defaults.plugins.tooltip.borderColor = colors.fg;
-			Chart.defaults.plugins.tooltip.bodyColor = colors.fg;
-			Chart.defaults.plugins.tooltip.titleColor = colors.fg;
-
-			chart = new Chart(canvas, cfg);
-		})();
+		loadChart(colors).then((Chart) => {
+			if (!cancelled) chart = new Chart(canvas, cfg);
+		});
 
 		return () => {
 			cancelled = true;
@@ -34,8 +23,8 @@
 	}
 </script>
 
-<div class:square>
-	<canvas role="img" aria-label={label} {@attach draw}></canvas>
+<div class:square role="img" aria-label={label}>
+	<canvas {@attach draw}></canvas>
 </div>
 
 <style>

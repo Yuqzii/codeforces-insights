@@ -84,11 +84,12 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 		upsertErr    error
 		wantErr      error
 		wantUpsert   bool
+		wantProblems bool
 	}{
 		{name: "old contest with missing standings", old: true, standingsErr: codeforces.ErrContestNotFound, wantErr: ErrNoStandings, wantUpsert: true},
 		{name: "new contest with missing standings", standingsErr: codeforces.ErrContestNotFound, wantErr: codeforces.ErrContestNotFound},
-		{name: "unrated contest", ratingsErr: codeforces.ErrRatingChangesUnavailable, wantUpsert: true},
-		{name: "old contest with no rating info", old: true, wantUpsert: true},
+		{name: "unrated contest", ratingsErr: codeforces.ErrRatingChangesUnavailable, wantUpsert: true, wantProblems: true},
+		{name: "old contest with no rating info", old: true, wantUpsert: true, wantProblems: true},
 		{name: "new contest with no rating info", wantErr: ErrNoRatingInfo},
 		{name: "upsert error for missing standings", old: true, standingsErr: codeforces.ErrContestNotFound, upsertErr: upsertErr, wantErr: upsertErr, wantUpsert: true},
 	} {
@@ -97,10 +98,11 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 			if tt.old {
 				contest.StartTime = contest.StartTime.Add(-30 * 24 * time.Hour)
 			}
+			problems := []codeforces.Problem{{ContestID: 23, Index: "A", Name: "Watermelon"}}
 			provider := fakeContestProvider{
 				standings: func(id int) (*codeforces.Standings, error) {
 					require.Equal(t, contest.ID, id)
-					return &codeforces.Standings{}, tt.standingsErr
+					return &codeforces.Standings{Problems: problems}, tt.standingsErr
 				},
 				ratings: func(id int) ([]codeforces.RatingChange, error) {
 					require.NoError(t, tt.standingsErr, "ratings fetched without standings")
@@ -109,19 +111,41 @@ func TestFetchContestWithoutCompleteResults(t *testing.T) {
 				},
 			}
 			upserts := 0
+			upsert := func(c *codeforces.Contest) (int, error) {
+				require.Same(t, &contest, c)
+				upserts++
+				return 42, tt.upsertErr
+			}
+			var savedProblems []codeforces.Problem
 			repo := fakeContestRepository{
-				upsert: func(c *codeforces.Contest) (int, error) {
-					require.Same(t, &contest, c)
-					upserts++
-					return contest.ID, tt.upsertErr
+				upsert: upsert,
+				upsertTx: func(_ db.Querier, c *codeforces.Contest) (int, error) {
+					return upsert(c)
+				},
+				insert: func(_ db.Querier, rows []codeforces.Contestant, _ int) error {
+					require.Empty(t, rows)
+					return nil
+				},
+				upsertProblems: func(_ db.Querier, problems []codeforces.Problem, id int) error {
+					require.Equal(t, 42, id)
+					savedProblems = problems
+					return nil
 				},
 			}
-			f := New(provider, repo, nil, nil, nil)
+			tx := fakeTxManager(func(_ context.Context, run func(db.Querier) error) error {
+				return run(nil)
+			})
+			f := New(provider, repo, nil, nil, tx)
 			require.ErrorIs(t, f.FetchContest(t.Context(), &contest), tt.wantErr)
 			if tt.wantUpsert {
 				require.Equal(t, 1, upserts)
 			} else {
 				require.Zero(t, upserts)
+			}
+			if tt.wantProblems {
+				require.Equal(t, problems, savedProblems)
+			} else {
+				require.Empty(t, savedProblems)
 			}
 		})
 	}
