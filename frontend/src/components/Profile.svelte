@@ -16,8 +16,7 @@
 		isPlotted,
 		ratingsAt,
 	} from "../contest-timeline.js";
-	import { contestState, percentileState, virtualState } from "../state/profile.svelte.js";
-	import { user } from "../state/user.svelte.js";
+	import { contestState, virtualState } from "../state/profile.svelte.js";
 
 	const DATA_SOURCES = [
 		{
@@ -75,13 +74,7 @@
 
 	const hasChart = $derived(contests.some(isPlotted));
 	const isChartLoading = $derived(
-		ratingState.loading ||
-			performanceState.loading ||
-			virtualState.loading ||
-			submissionState.loading ||
-			contestState.loading ||
-			user.loading ||
-			percentileState.loading,
+		ratingState.loading || performanceState.loading || virtualState.loading,
 	);
 	// Contests without their name and problems are not shown until those have loaded.
 	const isListLoading = $derived(
