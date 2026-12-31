@@ -46,8 +46,8 @@
 		config.plugins.push({
 			id: "popups",
 			afterDatasetsDraw(chart) {
-				performancePopup.place(chart);
-				contestPopup?.place(chart);
+				const performanceBounds = performancePopup.place(chart);
+				contestPopup?.place(chart, performanceBounds);
 			},
 		});
 

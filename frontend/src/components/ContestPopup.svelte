@@ -13,7 +13,7 @@
 		return contest.rank === undefined ? date : `${date}, rank ${contest.rank}`;
 	});
 
-	export function place({ scales: { x, y } }) {
+	export function place({ scales: { x, y } }, performanceBounds) {
 		if (!contest) return;
 
 		const ratingYs = [contest.rating, contest.virtualRating, contest.performance]
@@ -30,6 +30,7 @@
 			height: popup.offsetHeight,
 			chartWidth: container.clientWidth,
 			cards: getCardBounds(),
+			avoid: performanceBounds,
 		});
 		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 	}
@@ -57,6 +58,7 @@
 		border-radius: 0.5rem;
 		line-height: 1.4;
 		pointer-events: none;
+		transition-property: background-color, box-shadow;
 	}
 
 	b {

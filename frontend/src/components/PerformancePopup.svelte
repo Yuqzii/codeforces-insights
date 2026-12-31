@@ -12,6 +12,8 @@
 		const ratingYs = [contest.rating, contest.virtualRating]
 			.filter(rating => rating !== undefined)
 			.map(rating => y.getPixelForValue(rating));
+		const width = popup.offsetWidth;
+		const height = popup.offsetHeight;
 		const { left, top } = popupPosition({
 			marker: {
 				x: x.getPixelForValue(contest.time),
@@ -19,12 +21,13 @@
 				chartBottom: y.bottom,
 				ratingYs,
 			},
-			width: popup.offsetWidth,
-			height: popup.offsetHeight,
+			width,
+			height,
 			chartWidth: container.clientWidth,
 			cards: getCardBounds(),
 		});
 		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+		return { left, top, width, height };
 	}
 </script>
 
@@ -52,6 +55,7 @@
 		border-radius: 0.5rem;
 		line-height: 1.4;
 		pointer-events: none;
+		transition-property: background-color, box-shadow;
 	}
 
 	.key {
