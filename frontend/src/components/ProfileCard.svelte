@@ -112,7 +112,7 @@
 			padding: 0.9rem 1rem;
 		}
 
-		p {
+		p:has(.stat) {
 			display: grid;
 			grid-template-columns: auto auto minmax(0, 1fr);
 			column-gap: 1.25rem;
