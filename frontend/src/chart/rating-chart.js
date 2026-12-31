@@ -81,7 +81,7 @@ export function ratingChartConfig({
 				const start = performance.now();
 				function advance(now) {
 					const elapsed = (now - start) / ENTRANCE_DURATION;
-					progress = elapsed >= 1 ? 1 : 1 - 2 ** (-10 * elapsed);
+					progress = elapsed >= 1 ? 1 : 1 - (1 - elapsed) ** 3;
 					chart.draw();
 					frame = progress < 1 ? requestAnimationFrame(advance) : undefined;
 				}
