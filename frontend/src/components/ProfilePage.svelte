@@ -8,9 +8,17 @@
 	import { closeProfile, openProfile, profile } from "../state/profile.svelte.js";
 	import { search } from "../state/search-state.svelte.js";
 
+	const SECTIONS = [
+		{ id: "overview-section", label: "Overview" },
+		{ id: "contests-section", label: "Contests" },
+		{ id: "solved-section", label: "Solved" },
+		{ id: "practice-section", label: "Practice" },
+	];
+
 	const { onSearch } = $props();
 
 	const handle = $derived(session.data?.handle);
+	const profileOpen = $derived(handle && profile.handle === handle);
 
 	onMount(() => {
 		search.handle = "";
@@ -31,10 +39,10 @@
 </svelte:head>
 
 <div class="profile">
-	<NavBar {onSearch} />
+	<NavBar {onSearch} sections={profileOpen ? SECTIONS : []} />
 	{#if handle}
 		<!-- Until the profile is open, the loaded data can belong to someone else. -->
-		{#if profile.handle === handle}
+		{#if profileOpen}
 			<Profile {handle} />
 		{/if}
 	{:else}
@@ -108,7 +116,7 @@
 
 	@media (max-width: 600px) {
 		.profile {
-			--nav-height: 60px;
+			--nav-height: var(--mobile-nav-height);
 		}
 
 		.profile :global(:is(button, .login, input:not([type="range"])):not(#practice-section *)) {

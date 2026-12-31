@@ -3,7 +3,7 @@
 	// - selected, for menus where one of the items is the current value.
 	// - failed, to show the item as an error.
 	// The menu closes after onSelect, unless it returns false.
-	const { name, label, items } = $props();
+	const { name, label, items, icon } = $props();
 
 	const id = $props.id();
 	let dropdown = $state();
@@ -52,15 +52,20 @@
 	<button
 		type="button"
 		class="trigger depth-1 depth1-interactive"
-		aria-label="{name}: {label}"
+		class:icon
+		aria-label={label === undefined ? name : `${name}: ${label}`}
 		aria-haspopup="menu"
 		aria-expanded={open}
 		aria-controls={id}
-		title={label}
+		title={label ?? name}
 		bind:this={button}
 		onclick={() => (open = !open)}
 	>
-		{label}
+		{#if icon}
+			{@render icon()}
+		{:else}
+			{label}
+		{/if}
 	</button>
 	{#if open}
 		<div {id} class="menu depth-2" role="menu" aria-label={name}>
@@ -141,6 +146,13 @@
 
 		.trigger {
 			padding: 0.6em 0.8em;
+		}
+
+		.trigger.icon {
+			display: grid;
+			place-items: center;
+			min-width: 44px;
+			padding: 0;
 		}
 	}
 </style>

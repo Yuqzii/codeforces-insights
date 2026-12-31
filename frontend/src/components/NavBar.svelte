@@ -1,4 +1,5 @@
 <script>
+	import { MediaQuery } from "svelte/reactivity";
 	import Dropdown from "./Dropdown.svelte";
 	import LoginMenu from "./LoginMenu.svelte";
 	import Logo from "./Logo.svelte";
@@ -17,7 +18,8 @@
 	// the profile cards reach the buttons.
 	const SCROLL_THRESHOLD = 13;
 
-	const { onSearch } = $props();
+	const { onSearch, sections } = $props();
+	const phone = new MediaQuery("(max-width: 600px)");
 
 	let scrollY = $state(0);
 	let theme = $state(loadTheme());
@@ -28,6 +30,13 @@
 		onSelect: () => {
 			theme = t.value;
 		},
+	})));
+
+	const sectionItems = $derived(sections.map(({ id, label }) => ({
+		label,
+		onSelect: () => document.getElementById(id)?.scrollIntoView({
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "auto",
+		}),
 	})));
 
 	function loadTheme() {
@@ -93,6 +102,23 @@
 			<a href="#practice-section">Practice</a>
 		</nav>
 		<div class="nav-right">
+			{#if phone.current && sectionItems.length}
+				<div class="section-select">
+					<Dropdown name="Sections" items={sectionItems}>
+						{#snippet icon()}
+							<svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+								<path
+									d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"
+									fill="none"
+									stroke="currentColor"
+									stroke-width="2"
+									stroke-linecap="round"
+								/>
+							</svg>
+						{/snippet}
+					</Dropdown>
+				</div>
+			{/if}
 			<div class="theme-select">
 				<span>Theme:</span>
 				<Dropdown
@@ -261,7 +287,7 @@
 
 	@media (max-width: 600px) {
 		.nav-bar {
-			--nav-height: 60px;
+			--nav-height: var(--mobile-nav-height);
 		}
 
 		.nav-bar.scrolled,
@@ -271,6 +297,20 @@
 
 		nav {
 			display: none;
+		}
+
+		.nav-bar:has(.section-select) {
+			--account-menu-max-width: 22vw;
+		}
+
+		.nav-bar:has(.section-select) > div,
+		.nav-bar:has(.section-select) .nav-left,
+		.nav-bar:has(.section-select) .nav-right {
+			gap: 8px;
+		}
+
+		.nav-bar:has(.section-select) .handle-input-nav {
+			padding-inline: 4px;
 		}
 
 		.nav-left {

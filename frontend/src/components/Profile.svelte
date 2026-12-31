@@ -106,7 +106,7 @@
 <svelte:window onclick={(e) => clearIfOutside(e.target)} />
 
 <main>
-	<section class="overview" class:no-chart={!hasChart && !isChartLoading}>
+	<section id="overview-section" class="overview" class:no-chart={!hasChart && !isChartLoading}>
 		{#if isChartLoading || !hasChart}
 			<div
 				class="chart-placeholder"

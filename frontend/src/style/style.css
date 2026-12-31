@@ -142,7 +142,10 @@ main {
 
 @media (max-width: 600px) {
 	html {
+		--mobile-nav-height: 60px;
+
 		font-size: 12px;
+		scroll-padding-top: var(--mobile-nav-height);
 	}
 
 	.analytics-header button {

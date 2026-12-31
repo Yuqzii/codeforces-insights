@@ -9,6 +9,11 @@
 	import Hero from "./Hero.svelte";
 	import Footer from "./Footer.svelte";
 
+	const SECTIONS = [
+		{ id: "analytics-section", label: "Analytics" },
+		{ id: "practice-section", label: "Practice" },
+	];
+
 	let main;
 
 	async function reveal(scrollToMain = true) {
@@ -28,7 +33,7 @@
 	<title>Codeforces Insights</title>
 </svelte:head>
 
-<NavBar onSearch={(handle) => searchUser(handle)} />
+<NavBar onSearch={(handle) => searchUser(handle)} sections={search.revealed ? SECTIONS : []} />
 <Hero onSearch={(handle) => searchUser(handle, reveal)} />
 
 {#if search.revealed}
