@@ -34,9 +34,16 @@
 
 	const sectionItems = $derived(sections.map(({ id, label }) => ({
 		label,
-		onSelect: () => document.getElementById(id)?.scrollIntoView({
-			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "auto",
-		}),
+		onSelect: () => {
+			const target = document.getElementById(id);
+			if (!target) return;
+
+			target.scrollIntoView({
+				behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "auto",
+			});
+			if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
+			target.focus({ preventScroll: true });
+		},
 	})));
 
 	function loadTheme() {

@@ -11,12 +11,18 @@
 	let open = $state(false);
 
 	async function select(item) {
-		if ((await item.onSelect()) !== false) close();
+		const previousFocus = document.activeElement;
+
+		if ((await item.onSelect()) !== false) {
+			const active = document.activeElement;
+			const focusLost = open && active === document.body && previousFocus?.isConnected === false;
+			close(Boolean(dropdown?.contains(active) || focusLost));
+		}
 	}
 
-	function close() {
+	function close(restoreFocus = true) {
 		open = false;
-		button?.focus({ preventScroll: true });
+		if (restoreFocus) button?.focus({ preventScroll: true });
 	}
 
 	function closeIfOutside(target) {
