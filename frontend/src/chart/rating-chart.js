@@ -6,7 +6,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const YEAR = 365 * DAY;
 const MIN_CUTOFFS = 2;
 const LABEL_GAP = 12;
-const ENTRANCE_DURATION = 1200;
+const ENTRANCE_DURATION = 2200;
 const DIMMED = "40"; // Alpha for the contests not in the selected scope.
 
 // The chart shows the year up to the latest contest, or the whole history if it is shorter.
