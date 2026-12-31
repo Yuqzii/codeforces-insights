@@ -71,6 +71,8 @@
 		a {
 			display: grid;
 			place-items: center;
+			box-sizing: border-box;
+			min-height: 44px;
 			padding: 0.6em 0.8em;
 		}
 

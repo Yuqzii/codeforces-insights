@@ -83,4 +83,11 @@
 		margin-right: 0.4em;
 		color: var(--green);
 	}
+
+	@media (max-width: 699px) {
+		b {
+			overflow-wrap: anywhere;
+			white-space: normal;
+		}
+	}
 </style>

@@ -36,4 +36,10 @@
 			grid-template-columns: minmax(0, 1fr);
 		}
 	}
+
+	@media (max-width: 600px) {
+		.charts {
+			grid-auto-rows: auto;
+		}
+	}
 </style>

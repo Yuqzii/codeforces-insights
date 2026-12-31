@@ -41,7 +41,7 @@
 	@media (max-width: 600px) {
 		div {
 			grid-template-columns: minmax(0, 1fr);
-			grid-auto-rows: 55vh;
+			grid-auto-rows: auto;
 			grid-template-areas:
 				"user-info"
 				"solved-tags"

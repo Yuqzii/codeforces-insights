@@ -120,5 +120,21 @@
 		.user-info .analytics-content {
 			font-size: 1.25rem;
 		}
+
+		.username {
+			display: inline-grid;
+			align-items: center;
+			min-height: 44px;
+			max-width: 100%;
+			overflow-wrap: anywhere;
+		}
+
+		.user-stats ul {
+			margin-top: 0;
+		}
+
+		.analytics-content:has(.loader) {
+			min-height: 5rem;
+		}
 	}
 </style>

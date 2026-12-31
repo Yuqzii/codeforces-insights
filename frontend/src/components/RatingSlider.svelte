@@ -158,6 +158,12 @@
 	}
 
 	@media (max-width: 600px) {
+		.rating-range > input {
+			box-sizing: border-box;
+			min-height: 44px;
+			width: 6em;
+		}
+
 		.range-slider-container {
 			display: none;
 		}

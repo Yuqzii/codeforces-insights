@@ -65,4 +65,25 @@
 	.gh-button svg {
 		display: block;
 	}
+
+	@media (max-width: 600px) {
+		footer {
+			padding-inline: 1rem;
+		}
+
+		footer p a,
+		.gh-button {
+			display: inline-grid;
+			place-items: center;
+			min-height: 44px;
+		}
+
+		.gh-button {
+			min-width: 44px;
+		}
+
+		.gh-button svg {
+			width: 2.5em;
+		}
+	}
 </style>

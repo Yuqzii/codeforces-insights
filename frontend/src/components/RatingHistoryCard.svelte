@@ -1,4 +1,5 @@
 <script>
+	import { MediaQuery } from "svelte/reactivity";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
 	import { observeAndAnimate } from "../entrance-anim.js";
@@ -18,6 +19,7 @@
 	];
 
 	const RANK_BAR_WIDTH = 5;
+	const narrowScreen = new MediaQuery("max-width: 600px");
 
 	// Draws the color of each rank along the sides of the chart.
 	const rankBarsPlugin = {
@@ -68,7 +70,7 @@
 		ratings.map((rating) => rating.ratingUpdateTimeSeconds * 1000),
 	);
 	const timeRange = $derived(getTimeRange(contestTimes, solvedPoints));
-	const config = $derived(timeRange && createConfig(timeRange));
+	const config = $derived(timeRange && createConfig(timeRange, narrowScreen.current));
 
 	function loadedData(state) {
 		if (state.loading || state.error) return [];
@@ -87,7 +89,7 @@
 		return { min: firstTime - padding, max: lastTime + padding };
 	}
 
-	function createConfig({ min, max }) {
+	function createConfig({ min, max }, isNarrow) {
 		const { orange, green, blue } = chartColors.current;
 		return {
 			type: "line",
@@ -122,6 +124,7 @@
 				scales: {
 					x: {
 						type: "time",
+						...(isNarrow && { ticks: { maxTicksLimit: 4, maxRotation: 0 } }),
 						time: {
 							unit: "month",
 						},
@@ -162,13 +165,15 @@
 		{/if}
 	</header>
 	{#if config || ratingState.loading || solvedStats.loading}
-		<div class="analytics-content">
+		<div class="analytics-content chart-content">
 			{#if config}
 				<Chart {config} label="Chart of rating history" />
 			{:else}
 				<div class="loader"></div>
 			{/if}
 		</div>
+	{:else if failed.length === 0}
+		<p class="mobile-chart-empty">No rating history yet.</p>
 	{/if}
 	{#each failed as { title, state } (title)}
 		<Error {title} error={state.error} />

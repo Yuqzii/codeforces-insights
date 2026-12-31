@@ -288,17 +288,19 @@
 	}
 
 	@media (max-width: 600px) {
-		header.hero {
-			flex-direction: column;
-			align-items: center;
-			justify-content: start;
-			width: 90vw;
-			height: 100vh;
+		#hero-section {
+			height: auto;
+			min-height: 100vh;
+			min-height: 100dvh;
 		}
 
 		.hero {
+			box-sizing: border-box;
 			align-items: center;
-			width: 90vw;
+			width: var(--content-width);
+			margin-inline: auto;
+			padding-inline: 0;
+			padding-bottom: 1.5rem;
 			font-size: 1.2rem;
 		}
 
@@ -323,6 +325,7 @@
 		}
 
 		.user-form {
+			flex-direction: column;
 			font-size: 1.5em;
 			max-width: 100%;
 		}
@@ -334,7 +337,7 @@
 		}
 
 		.user-form button {
-			display: none;
+			min-height: 44px;
 		}
 
 		.hero-graph-container {
