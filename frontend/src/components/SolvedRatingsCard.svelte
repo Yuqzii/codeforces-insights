@@ -1,9 +1,12 @@
 <script>
 	import { prefersReducedMotion } from "svelte/motion";
+	import { MediaQuery } from "svelte/reactivity";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
 	import { observeAndAnimate } from "../entrance-anim.js";
 	import { ANIM_DURATION, chartColors, solvedStats } from "../state/chart-state.svelte.js";
+
+	const narrowScreen = new MediaQuery("max-width: 600px");
 
 	// The compact version only has a short title and the chart.
 	const { compact = false } = $props();
@@ -30,6 +33,9 @@
 		},
 		options: {
 			scales: {
+				...(narrowScreen.current && {
+					x: { ticks: { maxTicksLimit: 6, maxRotation: 0 } },
+				}),
 				y: {
 					beginAtZero: true,
 				},
@@ -90,11 +96,17 @@
 				</button>
 			{/if}
 		</header>
-		<div class="analytics-content">
+		<div
+			class="analytics-content chart-content"
+			class:empty-chart={!solvedStats.data?.length && !solvedStats.loading}
+		>
 			{#if solvedStats.data}
 				<Chart {config} label="Chart of solved problem ratings" />
 			{/if}
 			{#if solvedStats.loading}<div class="loader"></div>{/if}
 		</div>
+		{#if solvedStats.data?.length === 0}
+			<p class="mobile-chart-empty">No solved problems yet.</p>
+		{/if}
 	{/if}
 </div>

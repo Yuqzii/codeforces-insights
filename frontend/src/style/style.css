@@ -126,6 +126,10 @@ main {
 	flex-direction: column;
 }
 
+.mobile-chart-empty {
+	display: none;
+}
+
 @media (max-width: 1200px) {
 	:root {
 		--content-width: 90%;
@@ -139,5 +143,24 @@ main {
 @media (max-width: 600px) {
 	html {
 		font-size: 12px;
+	}
+
+	.analytics-header button {
+		min-height: 44px;
+		min-width: 44px;
+	}
+
+	.chart-content {
+		flex: none;
+		height: clamp(220px, 80vw, 360px);
+	}
+
+	.chart-content.empty-chart {
+		display: none;
+	}
+
+	.mobile-chart-empty {
+		display: block;
+		margin: 0;
 	}
 }

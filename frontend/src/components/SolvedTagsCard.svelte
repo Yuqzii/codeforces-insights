@@ -89,11 +89,17 @@
 				</button>
 			{/if}
 		</header>
-		<div class="analytics-content">
+		<div
+			class="analytics-content chart-content"
+			class:empty-chart={!solvedStats.data?.length && !solvedStats.loading}
+		>
 			{#if solvedStats.data}
 				<Chart {config} label="Chart of solved tags" square />
 			{/if}
 			{#if solvedStats.loading}<div class="loader"></div>{/if}
 		</div>
+		{#if solvedStats.data?.length === 0}
+			<p class="mobile-chart-empty">No solved problems yet.</p>
+		{/if}
 	{/if}
 </div>

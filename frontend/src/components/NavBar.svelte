@@ -278,25 +278,19 @@
 		}
 
 		.home {
-			position: relative;
 			display: grid;
 			place-items: center;
 			align-self: stretch;
 			min-width: 44px;
+			min-height: 44px;
 			padding: 0;
 			font-size: 1.2rem;
-		}
-
-		/* The bar is too low for a button that is easy to tap. */
-		.home::after {
-			content: "";
-			position: absolute;
-			inset: -4px 0;
 		}
 
 		.handle-input-nav {
 			flex: 1;
 			max-width: 60vw;
+			min-height: 44px;
 			font-size: 1.2rem;
 		}
 	}

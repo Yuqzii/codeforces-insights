@@ -66,9 +66,13 @@
 		</div>
 	</div>
 
-	{#each errors as { title, message } (title)}
-		<Error {title} {message} />
-	{/each}
+	{#if errors.length}
+		<div class="contest-errors">
+			{#each errors as { title, message } (title)}
+				<Error {title} {message} />
+			{/each}
+		</div>
+	{/if}
 
 	{#if loading}
 		<div class="loading card depth-2" {@attach observeAndAnimate}>
@@ -202,11 +206,20 @@
 		.toggle button {
 			padding-inline: 0.8em;
 		}
-	}
 
-	@media (max-width: 399px) {
 		.legend {
-			font-size: 0.75rem;
+			flex-basis: 100%;
+			flex-wrap: wrap;
+			gap: 0.5rem 0.85rem;
+			margin-left: 0;
+			padding-inline: 0;
+			font-size: max(12px, 0.8rem);
+		}
+
+		.contest-errors {
+			display: grid;
+			gap: 0.75rem;
+			margin-bottom: 0.75rem;
 		}
 	}
 </style>

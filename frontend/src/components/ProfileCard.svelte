@@ -134,6 +134,17 @@
 			padding: 0.9rem 1rem;
 		}
 
+		.contest {
+			height: auto;
+			min-height: 3.2em;
+		}
+
+		.contest b {
+			overflow: visible;
+			overflow-wrap: anywhere;
+			white-space: normal;
+		}
+
 		p:not(.contest) {
 			display: grid;
 			grid-template-columns: auto auto minmax(0, 1fr);

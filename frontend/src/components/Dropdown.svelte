@@ -134,6 +134,11 @@
 	}
 
 	@media (max-width: 600px) {
+		.trigger,
+		.menu button {
+			min-height: 44px;
+		}
+
 		.trigger {
 			padding: 0.6em 0.8em;
 		}
