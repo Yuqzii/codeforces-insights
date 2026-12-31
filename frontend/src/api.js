@@ -24,8 +24,12 @@ async function checkResponse(resp, name) {
 }
 
 export async function getUserInfo(handle, signal) {
-	const data = await cfFetch(`user.info?handles=${handle}`, signal);
-	return data[0];
+	const [user] = await cfFetch(`user.info?handles=${handle}`, signal);
+	const titlePhoto = user.titlePhoto.replace(
+		/^https:\/\/userpic\.codeforces\.org\//,
+		"https://codeforces.com/userpic/",
+	);
+	return { ...user, titlePhoto };
 }
 
 export async function getSubmissions(handle, signal) {
