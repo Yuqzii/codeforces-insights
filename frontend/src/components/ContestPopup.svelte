@@ -44,7 +44,7 @@
 	<b>{contest?.name}</b>
 	<span class="meta">{details}</span>
 	{#if contest?.performance !== undefined}
-		<div class:diamond={contest.isVirtual}>
+		<div>
 			<span class="key">Performance</span>
 			<Rating value={contest.performance} />
 		</div>
@@ -82,20 +82,5 @@
 	.key {
 		margin-right: 0.4em;
 		color: var(--green);
-	}
-
-	.key::before {
-		content: "";
-		display: inline-block;
-		width: 0.55em;
-		height: 0.55em;
-		margin-right: 0.5em;
-		border-radius: 50%;
-		background: var(--green);
-	}
-
-	.diamond .key::before {
-		border-radius: 0;
-		transform: rotate(45deg) scale(0.9);
 	}
 </style>
