@@ -1,12 +1,44 @@
 <script>
+	import { performanceState, ratingState, solvedStats } from "../state/chart-state.svelte.js";
+	import { practiceFromAnalytics } from "../state/recommendation.svelte.js";
+	import { user } from "../state/user.svelte.js";
 	import UserInfoCard from "./UserInfoCard.svelte";
 	import SolvedRatingsCard from "./SolvedRatingsCard.svelte";
 	import SolvedTagsCard from "./SolvedTagsCard.svelte";
 	import RatingHistoryCard from "./RatingHistoryCard.svelte";
+
+	const practiceReady = $derived(
+		user.data && !user.loading && !user.error &&
+		solvedStats.data && !solvedStats.loading && !solvedStats.error &&
+		(user.data.rating === undefined || (!ratingState.loading && !performanceState.loading)),
+	);
+
+	function startPractice() {
+		practiceFromAnalytics({
+			rating: user.data.rating,
+			performance: performanceState.data,
+			solved: solvedStats.data,
+		});
+		const target = document.getElementById("practice-section");
+		target.focus({ preventScroll: true });
+		target.scrollIntoView({
+			behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+		});
+	}
 </script>
 
 <section id="analytics-section" class="main-section">
-	<h2 class="glow-text">Analytics</h2>
+	<header>
+		<h2 class="glow-text">Analytics</h2>
+		<button
+			type="button"
+			class="depth-1 depth1-interactive"
+			disabled={!practiceReady}
+			onclick={startPractice}
+		>
+			Practice from here
+		</button>
+	</header>
 	<div>
 		<UserInfoCard />
 		<SolvedRatingsCard />
@@ -16,6 +48,28 @@
 </section>
 
 <style>
+	header {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: center;
+		gap: 1rem 1.5rem;
+		margin-bottom: 2.9rem;
+	}
+
+	h2 {
+		margin: 0;
+	}
+
+	button {
+		min-height: 44px;
+	}
+
+	button:disabled {
+		opacity: 0.5;
+		cursor: default;
+	}
+
 	div {
 		display: grid;
 		gap: 1rem;

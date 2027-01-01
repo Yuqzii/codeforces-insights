@@ -3,17 +3,13 @@
 	import {
 		MIN_RATING,
 		MAX_RATING,
+		adjustRatingRange,
 		ratingRange,
 		setMinRating,
 		setMaxRating,
 	} from "../state/recommendation.svelte.js";
 
-	const INPUT_WAIT = 300; // Time in ms.
 	const INTERVAL_SIZE = MAX_RATING - MIN_RATING;
-
-	const { onChange } = $props();
-
-	let timer;
 
 	// The parts of the slider outside the selected range, in percent.
 	const leftSpace = $derived(((ratingRange.min - MIN_RATING) / INTERVAL_SIZE) * 100);
@@ -21,15 +17,13 @@
 
 	function slide(value, update) {
 		update(value);
-		clearTimeout(timer);
-		timer = setTimeout(onChange, INPUT_WAIT);
+		adjustRatingRange(true);
 	}
 
 	function commit(input, key, update) {
 		update(Math.round(Number(input.value)));
 		input.value = ratingRange[key]; // Show clamped value.
-		clearTimeout(timer);
-		onChange();
+		adjustRatingRange();
 	}
 </script>
 
