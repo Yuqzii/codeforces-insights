@@ -73,6 +73,7 @@
 </script>
 
 <div
+	id={compact ? undefined : "solved-ratings-card"}
 	class="card depth-2"
 	style:grid-area={compact ? undefined : "solved-ratings"}
 	{@attach observeAndAnimate}

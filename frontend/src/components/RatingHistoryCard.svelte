@@ -149,6 +149,7 @@
 </script>
 
 <div
+	id="rating-history-card"
 	class="card depth-2"
 	style:grid-area="rating-history"
 	{@attach observeAndAnimate}

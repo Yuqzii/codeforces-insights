@@ -66,6 +66,7 @@
 </script>
 
 <div
+	id={compact ? undefined : "solved-tags-card"}
 	class="card depth-2"
 	style:grid-area={compact ? undefined : "solved-tags"}
 	{@attach observeAndAnimate}

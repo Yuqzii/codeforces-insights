@@ -4,15 +4,17 @@
 	import { search } from "../state/search-state.svelte.js";
 	import { searchFromURL, searchUser } from "../search.js";
 	import AnalyticsSection from "./AnalyticsSection.svelte";
-	import PracticeSection from "./PracticeSection.svelte";
 	import NavBar from "./NavBar.svelte";
 	import Hero from "./Hero.svelte";
 	import Footer from "./Footer.svelte";
 
 	const SECTIONS = [
-		{ id: "analytics-section", label: "Analytics" },
+		{ id: "solved-ratings-card", label: "Solved Ratings" },
+		{ id: "solved-tags-card", label: "Solved Tags" },
+		{ id: "rating-history-card", label: "Rating History" },
 		{ id: "practice-section", label: "Practice" },
 	];
+	const NAV_SECTIONS = [{ id: "analytics-section", label: "Overview" }, ...SECTIONS];
 
 	let main;
 
@@ -33,13 +35,12 @@
 	<title>Codeforces Insights</title>
 </svelte:head>
 
-<NavBar onSearch={(handle) => searchUser(handle)} sections={search.revealed ? SECTIONS : []} />
+<NavBar onSearch={(handle) => searchUser(handle)} sections={search.revealed ? NAV_SECTIONS : []} />
 <Hero onSearch={(handle) => searchUser(handle, reveal)} />
 
 {#if search.revealed}
 	<main bind:this={main}>
-		<AnalyticsSection />
-		<PracticeSection />
+		<AnalyticsSection sections={SECTIONS} />
 	</main>
 	<Footer />
 {/if}
