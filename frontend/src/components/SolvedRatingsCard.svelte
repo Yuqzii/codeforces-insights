@@ -3,7 +3,10 @@
 	import { MediaQuery } from "svelte/reactivity";
 	import Chart from "./Chart.svelte";
 	import Error from "./Error.svelte";
+	import SolvedChartHeader from "./SolvedChartHeader.svelte";
+	import SolvedProblemsModal from "./SolvedProblemsModal.svelte";
 	import { observeAndAnimate } from "../entrance-anim.js";
+	import { SOLVED_RANGES, filterSolvedByRange, solvedByRating } from "../solved-problems.js";
 	import { ANIM_DURATION, chartColors, solvedStats } from "../state/chart-state.svelte.js";
 
 	const narrowScreen = new MediaQuery("max-width: 600px");
@@ -12,13 +15,17 @@
 	const { compact = false } = $props();
 
 	let show800 = $state(true);
+	let range = $state.raw(SOLVED_RANGES[2]);
+	let selection = $state.raw(null);
 
 	const skipAnimation = $derived(compact && prefersReducedMotion.current);
+	const solved = $derived(filterSolvedByRange(solvedStats.data ?? [], range));
 	const data = $derived.by(() => {
-		const counts = countByRating(solvedStats.data);
+		const counts = countByRating(solved);
 		if (!show800) delete counts[800];
 		return counts;
 	});
+	const hasRatings = $derived(Object.values(data).some((count) => count > 0));
 
 	const config = $derived({
 		type: "bar",
@@ -32,6 +39,7 @@
 			],
 		},
 		options: {
+			...(!compact && { onClick: openRating, onHover: hoverRating }),
 			scales: {
 				...(narrowScreen.current && {
 					x: { ticks: { maxTicksLimit: 6, maxRotation: 0 } },
@@ -58,6 +66,17 @@
 		},
 	});
 
+	function openRating(_event, [bar]) {
+		if (!bar) return;
+		const rating = Number(Object.keys(data)[bar.index]);
+		if (data[rating]) selection = { rating, solved };
+	}
+
+	function hoverRating(_event, [bar], chart) {
+		const rating = bar && Object.keys(data)[bar.index];
+		chart.canvas.style.cursor = data[rating] ? "pointer" : "";
+	}
+
 	// Counts the solved problems of every rating up to the hardest, including those without any.
 	function countByRating(solved) {
 		const ratings = solved
@@ -80,9 +99,14 @@
 	{#if solvedStats.error}
 		<Error error={solvedStats.error} />
 	{:else}
-		<header class="analytics-header">
-			<h3>{compact ? "By rating" : "Rating distribution of solved problems"}</h3>
-			{#if !compact}
+		{#if compact}
+			<header class="analytics-header"><h3>By rating</h3></header>
+		{:else}
+			<SolvedChartHeader
+				title="Rating distribution of solved problems"
+				{range}
+				onRange={(option) => (range = option)}
+			>
 				<button
 					class="depth-1 depth1-interactive"
 					type="button"
@@ -94,19 +118,37 @@
 						Show 800 Rating
 					{/if}
 				</button>
-			{/if}
-		</header>
-		<div
-			class="analytics-content chart-content"
-			class:empty-chart={!solvedStats.data?.length && !solvedStats.loading}
-		>
-			{#if solvedStats.data}
-				<Chart {config} label="Chart of solved problem ratings" />
-			{/if}
-			{#if solvedStats.loading}<div class="loader"></div>{/if}
-		</div>
-		{#if solvedStats.data?.length === 0}
+			</SolvedChartHeader>
+		{/if}
+		{#if compact || solvedStats.loading || hasRatings}
+			<div
+				class="analytics-content chart-content"
+				class:empty-chart={compact && !solvedStats.data?.length && !solvedStats.loading}
+			>
+				{#if compact ? solvedStats.data : hasRatings && !solvedStats.loading}
+					<Chart {config} label="Chart of solved problem ratings" />
+				{/if}
+				{#if solvedStats.loading}<div class="loader"></div>{/if}
+			</div>
+		{:else if solvedStats.data}
+			<p class="empty-message">No solved problems to show with these filters.</p>
+		{/if}
+		{#if compact && solvedStats.data?.length === 0}
 			<p class="mobile-chart-empty">No solved problems yet.</p>
+		{/if}
+		{#if !compact && !solvedStats.loading && selection?.solved === solved}
+			<SolvedProblemsModal
+				title="{selection.rating}-rated solved problems"
+				{range}
+				problems={solvedByRating(solved, selection.rating)}
+				onClose={() => (selection = null)}
+			/>
 		{/if}
 	{/if}
 </div>
+
+<style>
+	.empty-message {
+		margin: 0;
+	}
+</style>
