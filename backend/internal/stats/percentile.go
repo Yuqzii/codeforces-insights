@@ -24,7 +24,7 @@ func NewPercentile(users []codeforces.User) *PercentileCalc {
 }
 
 func (p *PercentileCalc) GetPercentile(rating int) float64 {
-	if rating > maxRating || rating < 0 {
+	if rating >= maxRating || rating < 0 {
 		return 0
 	}
 	return float64(p.prefix[rating+ratingOffset]) / float64(p.prefix[maxRating+ratingOffset-1])
