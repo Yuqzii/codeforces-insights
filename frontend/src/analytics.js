@@ -7,6 +7,7 @@ import {
 	startProblems,
 } from "./state/recommendation.svelte.js";
 import {
+	contestState,
 	performanceState,
 	ratingState,
 	solvedStats,
@@ -19,7 +20,9 @@ let controller = new AbortController();
 
 export function resetAnalytics() {
 	controller.abort();
-	for (const state of [user, submissionState, solvedStats, ratingState, performanceState])
+	for (const state of [
+		user, submissionState, solvedStats, ratingState, performanceState, contestState,
+	])
 		state.reset();
 	resetProblems();
 }

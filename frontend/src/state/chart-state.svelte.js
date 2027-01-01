@@ -1,3 +1,4 @@
+import { indexContests } from "../contest-timeline.js";
 import { RequestState } from "./request-state.svelte.js";
 
 export const ANIM_DURATION = 750; // Time in ms.
@@ -32,6 +33,7 @@ export const submissionState = new RequestState();
 export const solvedStats = new RequestState(filterSolved);
 export const ratingState = new RequestState();
 export const performanceState = new RequestState(sortPerformance);
+export const contestState = new RequestState(indexContests);
 
 class ChartColors {
 	current = $state.raw({});

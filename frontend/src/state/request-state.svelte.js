@@ -29,3 +29,14 @@ export class RequestState {
 		this.error = null;
 	}
 }
+
+// Shows the progress and result of a request in state, unless it is aborted.
+export async function track(state, promise, signal) {
+	state.start();
+	try {
+		const data = await promise;
+		if (!signal.aborted) state.succeed(data);
+	} catch (err) {
+		if (!signal.aborted) state.fail(err);
+	}
+}

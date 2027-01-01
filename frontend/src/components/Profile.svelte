@@ -6,6 +6,7 @@
 	import RatingCard from "./RatingCard.svelte";
 	import SolvedSection from "./SolvedSection.svelte";
 	import {
+		contestState,
 		performanceState,
 		ratingState,
 		submissionState,
@@ -16,7 +17,7 @@
 		isPlotted,
 		ratingsAt,
 	} from "../contest-timeline.js";
-	import { contestState, virtualState } from "../state/profile.svelte.js";
+	import { virtualState } from "../state/profile.svelte.js";
 
 	const DATA_SOURCES = [
 		{
@@ -243,6 +244,12 @@
 		width: var(--content-width);
 		margin: 0 auto;
 		padding-top: 3rem;
+	}
+
+	.contests > :global(section) {
+		width: 100%;
+		margin: 0;
+		padding: 0;
 	}
 
 	/* Leaves room for the start of the contests on the first screen. */

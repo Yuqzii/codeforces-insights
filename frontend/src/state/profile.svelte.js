@@ -1,15 +1,14 @@
 import { resetAnalytics, updateAnalytics } from "../analytics.js";
 import { getContests, getPercentile, getVirtualPerformance } from "../api.js";
 import { expireSession } from "./auth.svelte.js";
-import { ratingState, submissionState } from "./chart-state.svelte.js";
-import { indexContests, participatedContestIds } from "../contest-timeline.js";
-import { RequestState } from "./request-state.svelte.js";
+import { contestState, ratingState, submissionState } from "./chart-state.svelte.js";
+import { participatedContestIds } from "../contest-timeline.js";
+import { RequestState, track } from "./request-state.svelte.js";
 
 // The user whose data is loaded, or null when no profile is open.
 export const profile = $state({ handle: null });
 export const virtualState = new RequestState();
 export const percentileState = new RequestState(); // The data is null for unrated users.
-export const contestState = new RequestState(indexContests);
 
 export function openProfile(handle) {
 	closeProfile();
@@ -36,7 +35,6 @@ export function closeProfile() {
 	resetAnalytics();
 	virtualState.reset();
 	percentileState.reset();
-	contestState.reset();
 }
 
 async function loadVirtual(signal) {
@@ -49,15 +47,4 @@ function loadedContestIds() {
 	return participatedContestIds(
 		ratingState.data ?? [], submissionState.data ?? [], virtualState.data ?? [],
 	);
-}
-
-// Shows the progress and result of a request in state, unless it is aborted.
-async function track(state, promise, signal) {
-	state.start();
-	try {
-		const data = await promise;
-		if (!signal.aborted) state.succeed(data);
-	} catch (err) {
-		if (!signal.aborted) state.fail(err);
-	}
 }

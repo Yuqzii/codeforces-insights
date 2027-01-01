@@ -104,10 +104,13 @@
 				onchange={() => onSearch(search.handle)}
 			/>
 		</div>
-		<nav class:unrevealed={!search.revealed}>
-			<a href="#analytics-section">Analytics</a>
-			<a href="#practice-section">Practice</a>
-		</nav>
+		{#if search.revealed}
+			<nav>
+				{#each sections as { id, label } (id)}
+					<a href="#{id}">{label}</a>
+				{/each}
+			</nav>
+		{/if}
 		<div class="nav-right">
 			{#if phone.current && sectionItems.length}
 				<div class="section-select">
@@ -201,11 +204,6 @@
 		flex-direction: row;
 		align-items: center;
 		gap: clamp(1em, 2.5vw, 2.5em);
-	}
-
-	nav.unrevealed {
-		opacity: 0;
-		pointer-events: none;
 	}
 
 	nav a {

@@ -4,6 +4,7 @@
 	import { search } from "../state/search-state.svelte.js";
 	import { searchFromURL, searchUser } from "../search.js";
 	import AnalyticsSection from "./AnalyticsSection.svelte";
+	import ContestsSection from "./ContestsSection.svelte";
 	import PracticeSection from "./PracticeSection.svelte";
 	import NavBar from "./NavBar.svelte";
 	import Hero from "./Hero.svelte";
@@ -11,6 +12,7 @@
 
 	const SECTIONS = [
 		{ id: "analytics-section", label: "Analytics" },
+		{ id: "contests-section", label: "Contests" },
 		{ id: "practice-section", label: "Practice" },
 	];
 
@@ -39,6 +41,7 @@
 {#if search.revealed}
 	<main bind:this={main}>
 		<AnalyticsSection />
+		<ContestsSection />
 		<PracticeSection />
 	</main>
 	<Footer />

@@ -13,7 +13,7 @@
 		{ value: "virtual", label: "Virtual" },
 	];
 
-	const { contests, scope, picked, loading, errors, onScope, onPick } = $props();
+	const { contests, scope = "official", picked, loading, errors, onScope, onPick } = $props();
 
 	let hasChangedView = $state(false);
 	let mounted = false;
@@ -28,7 +28,7 @@
 	const shown = $derived(matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE));
 
 	function changePage(next) {
-		onPick(undefined);
+		onPick?.(undefined);
 		page = next;
 	}
 
@@ -47,17 +47,19 @@
 <section id="contests-section" class="contests main-section">
 	<h2 class="glow-text">Contests</h2>
 	<div class="controls">
-		<div class="toggle depth-1" role="group" aria-label="Contest type">
-			{#each SCOPES as { value, label } (value)}
-				<button
-					type="button"
-					aria-pressed={scope === value}
-					onclick={() => onScope(value)}
-				>
-					{label}
-				</button>
-			{/each}
-		</div>
+		{#if onScope}
+			<div class="toggle depth-1" role="group" aria-label="Contest type">
+				{#each SCOPES as { value, label } (value)}
+					<button
+						type="button"
+						aria-pressed={scope === value}
+						onclick={() => onScope(value)}
+					>
+						{label}
+					</button>
+				{/each}
+			</div>
+		{/if}
 
 		<div class="legend">
 			<span><i class="green-text"></i>Solved</span>
@@ -80,8 +82,8 @@
 		</div>
 	{:else if shown.length > 0}
 		<ul
-			onmouseleave={() => onPick(undefined)}
-			onfocusout={() => onPick(undefined)}
+			onmouseleave={onPick && (() => onPick(undefined))}
+			onfocusout={onPick && (() => onPick(undefined))}
 		>
 			{#each shown as contest (contest.id)}
 				<ContestCard
@@ -89,12 +91,14 @@
 					isPicked={contest === picked}
 					showType={scope === "all"}
 					fadeIn={!hasChangedView}
-					onPick={() => onPick(contest)}
+					onPick={onPick && (() => onPick(contest))}
 				/>
 			{/each}
 		</ul>
-	{:else}
+	{:else if onScope}
 		<p>No contests to show.</p>
+	{:else if !errors.length}
+		<p>No rated contests yet.</p>
 	{/if}
 
 	{#if !loading && pageCount > 1}
@@ -106,10 +110,10 @@
 	.contests {
 		container-type: inline-size;
 		min-width: 0;
-		width: 100%;
-		margin: 0;
-		padding: 0;
-		opacity: 1;
+	}
+
+	.contests :global(*) {
+		box-sizing: border-box;
 	}
 
 	h2 {

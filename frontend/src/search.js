@@ -1,4 +1,7 @@
 import { updateAnalytics } from "./analytics.js";
+import { getContests } from "./api.js";
+import { contestState } from "./state/chart-state.svelte.js";
+import { track } from "./state/request-state.svelte.js";
 import { search } from "./state/search-state.svelte.js";
 
 export function searchFromURL(onReveal) {
@@ -27,7 +30,12 @@ export function searchUser(input, onReveal) {
 	onReveal?.();
 
 	updateHandleInURL(handle);
-	updateAnalytics(handle);
+	const { ratingTask, signal } = updateAnalytics(handle);
+	contestState.reset();
+	const contestTask = ratingTask.catch(() => []).then((ratings) => (
+		ratings.length ? getContests(ratings.map(({ contestId }) => contestId), signal) : []
+	));
+	track(contestState, contestTask, signal);
 }
 
 // Shows the nav input only while the hero input is scrolled out of view.
