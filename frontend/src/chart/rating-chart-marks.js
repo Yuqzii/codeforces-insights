@@ -124,10 +124,10 @@ function drawVerticalLine(ctx, x, top, bottom, color) {
 	ctx.restore();
 }
 
-function drawPickedContest(chart, contest, colors, cards) {
+export function drawPickedContest(chart, contest, colors, cards) {
 	const { ctx, chartArea, scales } = chart;
 	const x = scales.x.getPixelForValue(contest.time);
-	const isUnderCards = x < cards.right + CARD_GAP;
+	const isUnderCards = cards && x < cards.right + CARD_GAP;
 	drawVerticalLine(
 		ctx, x, isUnderCards ? cards.bottom + 16 : chartArea.top, chartArea.bottom, colors.fg,
 	);

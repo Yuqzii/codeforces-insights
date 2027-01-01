@@ -17,6 +17,7 @@ export function popupPosition({ marker, width, height, chartWidth, cards }) {
 	const centeredLeft = clamp(x - width / 2, MARGIN, maxLeft);
 
 	function minTop(left) {
+		if (!cards) return MARGIN;
 		const isUnderCards = left < cards.right + MARKER_GAP;
 		return isUnderCards ? cards.bottom + MARGIN : cards.top;
 	}

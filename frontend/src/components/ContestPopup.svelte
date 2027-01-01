@@ -3,7 +3,7 @@
 	import { popupPosition } from "../chart/popup-position.js";
 	import { formatDate } from "../format-date.js";
 
-	const { contest, container, getCardBounds } = $props();
+	const { contest, container, getCardBounds, showRating = false, link = false } = $props();
 
 	let popup = $state();
 
@@ -30,7 +30,7 @@
 			width: popup.offsetWidth,
 			height: popup.offsetHeight,
 			chartWidth: container.clientWidth,
-			cards: getCardBounds(),
+			cards: getCardBounds?.(),
 		});
 		popup.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
 	}
@@ -38,11 +38,28 @@
 
 <div
 	class="popup depth-2"
+	class:interactive={link}
 	hidden={contest === undefined}
 	bind:this={popup}
 >
-	<b>{contest?.name}</b>
+	<b>
+		{#if link && contest}
+			<a
+				href="https://codeforces.com/contest/{contest.contestId}"
+				target="_blank"
+				rel="noopener noreferrer"
+			>{contest.name}</a>
+		{:else}
+			{contest?.name}
+		{/if}
+	</b>
 	<span class="meta">{details}</span>
+	{#if showRating && contest}
+		<div>
+			<span class="key rating">Rating</span>
+			<Rating value={contest.rating} />
+		</div>
+	{/if}
 	{#if contest?.performance !== undefined}
 		<div>
 			<span class="key">Performance</span>
@@ -67,6 +84,14 @@
 		transition-property: background-color, box-shadow;
 	}
 
+	.popup.interactive {
+		pointer-events: auto;
+	}
+
+	a {
+		color: inherit;
+	}
+
 	b {
 		display: block;
 		overflow: hidden;
@@ -82,6 +107,10 @@
 	.key {
 		margin-right: 0.4em;
 		color: var(--green);
+	}
+
+	.key.rating {
+		color: var(--orange);
 	}
 
 	@media (max-width: 699px) {
