@@ -4,8 +4,11 @@
 	import { observeAndAnimate } from "../entrance-anim.js";
 	import { formatDate } from "../format-date.js";
 
+	const CONTEST_URL = "https://codeforces.com/contest";
+
 	const { contest, isPicked, showType, fadeIn, onPick } = $props();
 
+	const url = $derived(`${CONTEST_URL}/${contest.contestId}`);
 	// Keeps the division on one line.
 	const name = $derived(contest.name.replaceAll("Div. ", "Div.\u00a0"));
 	const details = $derived.by(() => {
@@ -20,54 +23,59 @@
 </script>
 
 <!-- Hovering, focusing or tapping a contest highlights it on the chart. -->
-<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-<li
-	class="contest-card card depth-2 depth2-interactive"
-	class:picked={isPicked}
-	tabindex="0"
-	onmouseenter={onPick}
-	onfocusin={onPick}
-	onclick={onPick}
-	{@attach reveal}
->
-	<span class="name">
-		{name}{#if contest.isVirtual && showType}
-			<span class="tag">Virtual</span>
-		{/if}
-	</span>
-	<span class="performance">
-		<span class="visually-hidden">Performance</span>
-		<Rating value={contest.performance} />
-	</span>
-	<span class="meta">{details}</span>
-	<span class="problems">
-		{#each contest.problems as { index, status } (index)}
-			<span
-				class="problem {status}"
-				role="img"
-				aria-label="{index}: {STATUS_LABELS[status]}"
-			>
-				{index}
-			</span>
-		{/each}
-	</span>
+<li>
+	<a
+		class="contest-card card depth-2 depth2-interactive"
+		class:picked={isPicked}
+		href={url}
+		target="_blank"
+		rel="noopener noreferrer"
+		onmouseenter={onPick}
+		onfocusin={onPick}
+		onclick={onPick}
+		{@attach reveal}
+	>
+		<span class="name">
+			{name}{#if contest.isVirtual && showType}
+				<span class="tag">Virtual</span>
+			{/if}
+		</span>
+		<span class="performance">
+			<span class="visually-hidden">Performance</span>
+			<Rating value={contest.performance} />
+		</span>
+		<span class="meta">{details}</span>
+		<span class="problems">
+			{#each contest.problems as { index, status } (index)}
+				<span
+					class="problem {status}"
+					role="img"
+					aria-label="{index}: {STATUS_LABELS[status]}"
+				>
+					{index}
+				</span>
+			{/each}
+		</span>
+	</a>
 </li>
 
 <style>
-	li {
+	a {
 		display: grid;
 		grid-template-columns: minmax(0, 1fr) auto;
 		align-items: center;
 		gap: 0.35rem 1rem;
 		padding: 0.8rem 1.25rem;
 		min-width: 0;
+		color: inherit;
+		text-decoration: none;
 	}
 
-	li.picked {
+	a.picked {
 		background: var(--bg1);
 	}
 
-	li:focus-visible {
+	a:focus-visible {
 		outline: 2px solid var(--blue);
 		outline-offset: 2px;
 	}
@@ -146,7 +154,7 @@
 	}
 
 	@container (min-width: 560px) {
-		li {
+		a {
 			grid-template-columns: minmax(0, 1fr) 12.5rem 4rem;
 		}
 
